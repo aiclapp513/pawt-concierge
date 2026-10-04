@@ -5,15 +5,17 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
 from app import pricing
+from app.accounts import router as accounts_router
 from app.config import settings
 
 app = FastAPI(title="PAWT Concierge API", version="0.1.0")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origins,
-    allow_methods=["GET", "POST"],
-    allow_headers=["content-type"],
+    allow_methods=["GET", "POST", "PATCH", "DELETE"],
+    allow_headers=["authorization", "content-type"],
 )
+app.include_router(accounts_router)
 
 PLANS = {"A": pricing.PLAN_A, "B": pricing.PLAN_B, "C": pricing.PLAN_C}
 

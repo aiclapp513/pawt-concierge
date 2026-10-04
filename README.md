@@ -57,3 +57,17 @@ npm run dev                  # http://localhost:3000
 ```
 
 The landing page's "Price a trip" calculator calls the API's `/pricing/quote`, so the prices shown always match the back end's pricing rules.
+
+## Sign-in
+
+Clients sign up and log in with [Supabase Auth](https://supabase.com/docs/guides/auth) (email and password). The website gets an access token from Supabase and sends it to the API, which checks it against the project's public keys. The API never needs a Supabase secret.
+
+- `SUPABASE_URL` (back end) and `NEXT_PUBLIC_SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (website) point at the Supabase project. The `.env.example` files have the demo project's public values.
+- In the Supabase dashboard, under Authentication → URL Configuration, set the Site URL to `http://localhost:3000` for local work.
+- A person's first sign-in creates them as a client of the PAWT Mason location.
+
+| Endpoint | What it does |
+|---|---|
+| `GET /me`, `PATCH /me` | Read or update your name and phone |
+| `GET /pets`, `POST /pets` | List or add your pets |
+| `PATCH /pets/{id}`, `DELETE /pets/{id}` | Edit or remove one of your pets |
