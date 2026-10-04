@@ -1,0 +1,39 @@
+@import "tailwindcss";
+
+/* PAWT palette: forest ink, sage, and a golden accent like a leash tag. */
+:root {
+  --ground: #f4f6f1;
+  --surface: #ffffff;
+  --ink: #16302b;
+  --ink-soft: #3e5650;
+  --muted: #4e6660;
+  --sage: #2f6f62;
+  --sage-tint: #e1ede6;
+  --line: #dde3da;
+  --accent: #f2b544;
+}
+
+@theme inline {
+  --color-ground: var(--ground);
+  --color-surface: var(--surface);
+  --color-ink: var(--ink);
+  --color-ink-soft: var(--ink-soft);
+  --color-muted: var(--muted);
+  --color-sage: var(--sage);
+  --color-sage-tint: var(--sage-tint);
+  --color-line: var(--line);
+  --color-accent: var(--accent);
+  --font-display: var(--font-bricolage), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-figtree), ui-sans-serif, system-ui, sans-serif;
+}
+
+body {
+  background: var(--ground);
+  color: var(--ink);
+}
+
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+}
