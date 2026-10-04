@@ -28,3 +28,51 @@ export async function getQuote(req: QuoteRequest, signal?: AbortSignal): Promise
   }
   return res.json();
 }
+
+export class ApiError extends Error {
+  constructor(
+    public status: number,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+/** Calls the API as the signed-in user. */
+export async function apiFetch<T>(path: string, token: string, init: RequestInit = {}): Promise<T> {
+  const res = await fetch(`${API_URL}${path}`, {
+    ...init,
+    headers: {
+      "content-type": "application/json",
+      authorization: `Bearer ${token}`,
+      ...init.headers,
+    },
+  });
+  if (!res.ok) {
+    const body = await res.json().catch(() => null);
+    throw new ApiError(res.status, body?.detail ?? `Request failed (${res.status})`);
+  }
+  return (res.status === 204 ? undefined : await res.json()) as T;
+}
+
+export type Profile = {
+  id: string;
+  full_name: string;
+  email: string | null;
+  phone: string | null;
+  role: "platform_owner" | "location_admin" | "handler" | "client";
+  location_id: string;
+};
+
+export type Pet = {
+  id: string;
+  name: string;
+  species: string;
+  breed: string | null;
+  birth_date: string | null;
+  weight_lbs: number | null;
+  temperament: string | null;
+  medical_notes: string | null;
+};
+
+export type PetInput = Omit<Pet, "id">;
