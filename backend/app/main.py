@@ -1,0 +1,42 @@
+from typing import Literal
+
+from fastapi import FastAPI
+from pydantic import BaseModel, Field
+
+from app import pricing
+
+app = FastAPI(title="PAWT Concierge API", version="0.1.0")
+
+PLANS = {"A": pricing.PLAN_A, "B": pricing.PLAN_B, "C": pricing.PLAN_C}
+
+
+class QuoteRequest(BaseModel):
+    plan: Literal["A", "B", "C"]
+    route_miles: float = Field(ge=0, description="Base -> home -> provider -> home")
+    wait_minutes: float = Field(default=0, ge=0)
+    trips_used_this_period: int = Field(default=0, ge=0)
+
+
+class QuoteResponse(BaseModel):
+    trip_cents: int
+    waiting_cents: int
+    total_cents: int
+    trip_included: bool
+
+
+@app.get("/health")
+def health() -> dict[str, str]:
+    return {"status": "ok"}
+
+
+@app.post("/pricing/quote", response_model=QuoteResponse)
+def quote(req: QuoteRequest) -> QuoteResponse:
+    plan = PLANS[req.plan]
+    trip = pricing.trip_charge_cents(plan, req.route_miles, req.trips_used_this_period)
+    waiting = pricing.waiting_cents(plan, req.wait_minutes)
+    return QuoteResponse(
+        trip_cents=trip,
+        waiting_cents=waiting,
+        total_cents=trip + waiting,
+        trip_included=pricing.is_trip_included(plan, req.trips_used_this_period),
+    )
