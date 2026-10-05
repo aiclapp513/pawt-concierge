@@ -1,16 +1,22 @@
 @import "tailwindcss";
 
-/* PAWT palette: forest ink, sage, and a golden accent like a leash tag. */
+/* PAWT palette, taken from the logo: navy car, golden pup, teal windows. */
 :root {
-  --ground: #f4f6f1;
+  --ground: #f5f7fa;
   --surface: #ffffff;
-  --ink: #16302b;
-  --ink-soft: #3e5650;
-  --muted: #4e6660;
-  --sage: #2f6f62;
-  --sage-tint: #e1ede6;
-  --line: #dde3da;
-  --accent: #f2b544;
+  --ink: #02223f;
+  --ink-soft: #33475e;
+  --muted: #4f6275;
+  --teal: #027a83;
+  --teal-bright: #29b8c1;
+  --teal-tint: #def2f3;
+  --line: #dbe2ea;
+  --accent: #fab31b;
+  /* Text and lines on navy panels */
+  --on-ink: #c9d7e4;
+  --on-ink-soft: #a7bccf;
+  --on-ink-dim: #7d94ab;
+  --on-ink-line: #24425f;
 }
 
 @theme inline {
@@ -19,10 +25,15 @@
   --color-ink: var(--ink);
   --color-ink-soft: var(--ink-soft);
   --color-muted: var(--muted);
-  --color-sage: var(--sage);
-  --color-sage-tint: var(--sage-tint);
+  --color-teal: var(--teal);
+  --color-teal-bright: var(--teal-bright);
+  --color-teal-tint: var(--teal-tint);
   --color-line: var(--line);
   --color-accent: var(--accent);
+  --color-on-ink: var(--on-ink);
+  --color-on-ink-soft: var(--on-ink-soft);
+  --color-on-ink-dim: var(--on-ink-dim);
+  --color-on-ink-line: var(--on-ink-line);
   --font-display: var(--font-bricolage), ui-sans-serif, system-ui, sans-serif;
   --font-sans: var(--font-figtree), ui-sans-serif, system-ui, sans-serif;
 }

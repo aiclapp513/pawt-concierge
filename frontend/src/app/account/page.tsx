@@ -10,7 +10,7 @@ import { supabase } from "@/lib/supabase";
 
 const EMPTY_PET = { name: "", species: "Dog", breed: "", weight_lbs: "", medical_notes: "" };
 const inputClass =
-  "h-12 rounded-xl border border-line bg-ground px-4 text-base focus:border-sage focus:outline-none";
+  "h-12 rounded-xl border border-line bg-ground px-4 text-base focus:border-teal focus:outline-none";
 
 export default function AccountPage() {
   const router = useRouter();
@@ -96,7 +96,7 @@ export default function AccountPage() {
       <main className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-10 px-4 py-12 sm:px-8">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div className="flex flex-col gap-1">
-            <span className="text-sm font-semibold tracking-[0.1em] text-sage uppercase">
+            <span className="text-sm font-semibold tracking-[0.1em] text-teal uppercase">
               My account
             </span>
             <h1 className="font-display text-4xl font-extrabold">
@@ -132,7 +132,7 @@ export default function AccountPage() {
                   key={pet.id}
                   className="flex items-start gap-4 rounded-2xl bg-surface p-5 ring-1 ring-line"
                 >
-                  <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-sage-tint text-sage">
+                  <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-teal-tint text-teal">
                     <PawIcon className="size-6" />
                   </span>
                   <div className="flex min-w-0 flex-1 flex-col gap-1">
@@ -228,7 +228,7 @@ export default function AccountPage() {
                 maxLength={2000}
                 value={form.medical_notes}
                 onChange={(e) => setForm({ ...form, medical_notes: e.target.value })}
-                className="rounded-xl border border-line bg-ground px-4 py-3 text-base focus:border-sage focus:outline-none"
+                className="rounded-xl border border-line bg-ground px-4 py-3 text-base focus:border-teal focus:outline-none"
               />
             </div>
             <div className="sm:col-span-2">

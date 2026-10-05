@@ -82,7 +82,7 @@ function LoginForm() {
           required
           value={email}
           onChange={(e) => setEmail(e.target.value)}
-          className="h-12 rounded-xl border border-line bg-ground px-4 text-lg focus:border-sage focus:outline-none"
+          className="h-12 rounded-xl border border-line bg-ground px-4 text-lg focus:border-teal focus:outline-none"
         />
       </div>
 
@@ -98,7 +98,7 @@ function LoginForm() {
           minLength={8}
           value={password}
           onChange={(e) => setPassword(e.target.value)}
-          className="h-12 rounded-xl border border-line bg-ground px-4 text-lg focus:border-sage focus:outline-none"
+          className="h-12 rounded-xl border border-line bg-ground px-4 text-lg focus:border-teal focus:outline-none"
         />
         {isSignup && <p className="text-sm text-muted">At least 8 characters.</p>}
       </div>
@@ -112,7 +112,7 @@ function LoginForm() {
       <button
         type="submit"
         disabled={busy}
-        className="h-13 rounded-full bg-ink text-lg font-bold text-ground hover:bg-sage disabled:opacity-60"
+        className="h-13 rounded-full bg-ink text-lg font-bold text-ground hover:bg-teal disabled:opacity-60"
       >
         {busy ? "One moment…" : isSignup ? "Create account" : "Log in"}
       </button>
@@ -125,7 +125,7 @@ function LoginForm() {
             setMode(isSignup ? "signin" : "signup");
             setError(null);
           }}
-          className="font-semibold text-sage underline underline-offset-4"
+          className="font-semibold text-teal underline underline-offset-4"
         >
           {isSignup ? "Log in" : "Create an account"}
         </button>
