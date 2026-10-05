@@ -56,7 +56,7 @@ export default function PriceEstimator() {
                 className={`flex min-h-11 cursor-pointer items-center justify-center rounded-xl border px-3 py-2 text-center font-semibold transition-colors ${
                   plan === p.code
                     ? "border-ink bg-ink text-ground"
-                    : "border-line bg-ground hover:border-sage"
+                    : "border-line bg-ground hover:border-teal"
                 }`}
               >
                 <input
@@ -84,7 +84,7 @@ export default function PriceEstimator() {
             step={0.1}
             value={miles}
             onChange={(e) => setMiles(e.target.valueAsNumber)}
-            className="h-12 rounded-xl border border-line bg-ground px-4 text-lg focus:border-sage focus:outline-none"
+            className="h-12 rounded-xl border border-line bg-ground px-4 text-lg focus:border-teal focus:outline-none"
           />
           <p className="text-sm text-muted">
             Our base to your home, to the vet or groomer, and back home.
@@ -103,7 +103,7 @@ export default function PriceEstimator() {
               step={1}
               value={tripsUsed}
               onChange={(e) => setTripsUsed(Math.max(0, Math.floor(e.target.valueAsNumber || 0)))}
-              className="h-12 rounded-xl border border-line bg-ground px-4 text-lg focus:border-sage focus:outline-none"
+              className="h-12 rounded-xl border border-line bg-ground px-4 text-lg focus:border-teal focus:outline-none"
             />
           </div>
         )}
@@ -114,7 +114,7 @@ export default function PriceEstimator() {
               type="checkbox"
               checked={waits}
               onChange={(e) => setWaits(e.target.checked)}
-              className="size-5 accent-sage"
+              className="size-5 accent-teal"
             />
             Handler waits at the appointment
           </label>
@@ -130,7 +130,7 @@ export default function PriceEstimator() {
                 step={5}
                 value={waitMinutes}
                 onChange={(e) => setWaitMinutes(e.target.valueAsNumber)}
-                className="h-12 rounded-xl border border-line bg-ground px-4 text-lg focus:border-sage focus:outline-none"
+                className="h-12 rounded-xl border border-line bg-ground px-4 text-lg focus:border-teal focus:outline-none"
               />
             </div>
           )}
@@ -142,7 +142,7 @@ export default function PriceEstimator() {
         aria-live="polite"
       >
         <div className="flex flex-col gap-4">
-          <span className="text-xs font-semibold uppercase tracking-[0.12em] text-[#a9c2b9]">
+          <span className="text-xs font-semibold uppercase tracking-[0.12em] text-on-ink-soft">
             This trip
           </span>
           {status === "error" ? (
@@ -164,7 +164,7 @@ export default function PriceEstimator() {
             </dl>
           )}
         </div>
-        <div className="flex items-baseline justify-between gap-4 border-t border-[#3c5852] pt-5">
+        <div className="flex items-baseline justify-between gap-4 border-t border-on-ink-line pt-5">
           <span className="text-lg">Total</span>
           <span
             className={`font-display text-5xl font-extrabold tabular-nums transition-opacity ${
@@ -174,7 +174,7 @@ export default function PriceEstimator() {
             {status === "error" ? "—" : quote ? formatCents(quote.total_cents) : "…"}
           </span>
         </div>
-        <p className="text-sm text-[#a9c2b9]">
+        <p className="text-sm text-on-ink-soft">
           Plus your monthly plan fee. Vet and groomer bills are passed on at cost.
         </p>
       </div>

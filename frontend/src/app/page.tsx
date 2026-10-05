@@ -1,3 +1,5 @@
+import Image from "next/image";
+
 import { PawIcon } from "@/components/icons";
 import PriceEstimator from "@/components/PriceEstimator";
 import SiteHeader from "@/components/SiteHeader";
@@ -35,7 +37,7 @@ export default function Home() {
         {/* Hero */}
         <section className="mx-auto grid max-w-6xl items-center gap-12 px-4 py-16 sm:px-8 lg:grid-cols-2 lg:py-24">
           <div className="flex flex-col gap-7">
-            <span className="self-start rounded-full bg-sage-tint px-3.5 py-2 text-xs font-bold tracking-[0.12em] text-sage uppercase">
+            <span className="self-start rounded-full bg-teal-tint px-3.5 py-2 text-xs font-bold tracking-[0.12em] text-teal uppercase">
               Pet appointment concierge · Mason, Ohio
             </span>
             <h1 className="font-display text-5xl leading-[0.98] font-extrabold tracking-tight sm:text-7xl">
@@ -65,7 +67,7 @@ export default function Home() {
           <div className="flex justify-center">
             <div className="flex w-full max-w-md flex-col gap-5 rounded-[28px] bg-ink p-7 text-ground shadow-[0_30px_60px_-30px_rgba(22,48,43,0.55)]">
               <div className="flex items-center justify-between">
-                <span className="text-xs tracking-[0.1em] text-[#a9c2b9] uppercase">
+                <span className="text-xs tracking-[0.1em] text-on-ink-soft uppercase">
                   Today&apos;s trip · example
                 </span>
                 <span className="rounded-full bg-accent px-3 py-1 text-xs font-bold text-ink">
@@ -73,33 +75,33 @@ export default function Home() {
                 </span>
               </div>
               <div className="flex items-center gap-4">
-                <div className="flex size-16 items-center justify-center rounded-2xl bg-sage text-[#cfe0d8]">
+                <div className="flex size-16 items-center justify-center rounded-2xl bg-teal-bright text-ink">
                   <PawIcon className="size-8" />
                 </div>
                 <div className="flex flex-col gap-1">
                   <span className="font-display text-2xl font-bold">Max</span>
-                  <span className="text-sm text-[#a9c2b9]">Nail trim and bath · 10:00 AM</span>
+                  <span className="text-sm text-on-ink-soft">Nail trim and bath · 10:00 AM</span>
                 </div>
               </div>
               <ol className="flex flex-col gap-3.5 text-[15px]">
                 {TRIP_TIMELINE.map((step) => (
                   <li
                     key={step.label}
-                    className={`flex items-center gap-3.5 ${step.state === "next" ? "text-[#7d968f]" : ""}`}
+                    className={`flex items-center gap-3.5 ${step.state === "next" ? "text-on-ink-dim" : ""}`}
                   >
                     <span
                       className={`size-3 rounded-full ${
                         step.state === "done"
-                          ? "bg-[#7fb8a6]"
+                          ? "bg-teal-bright"
                           : step.state === "current"
                             ? "bg-accent"
-                            : "border-[1.5px] border-[#4e6b63]"
+                            : "border-[1.5px] border-on-ink-dim"
                       }`}
                     />
                     <span className={`flex-1 ${step.state === "current" ? "font-semibold" : ""}`}>
                       {step.label}
                     </span>
-                    <span className="text-[#a9c2b9] tabular-nums">{step.time}</span>
+                    <span className="text-on-ink-soft tabular-nums">{step.time}</span>
                   </li>
                 ))}
               </ol>
@@ -126,7 +128,7 @@ export default function Home() {
             <ol className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
               {STEPS.map((step, i) => (
                 <li key={step.title} className="flex flex-col gap-3 rounded-3xl bg-ground p-7">
-                  <span className="font-display text-4xl leading-none font-extrabold text-sage">
+                  <span className="font-display text-4xl leading-none font-extrabold text-teal">
                     {i + 1}
                   </span>
                   <h3 className="text-xl font-bold">{step.title}</h3>
@@ -184,7 +186,7 @@ export default function Home() {
                   className={`rounded-full py-4 text-center text-lg font-bold ${
                     plan.popular
                       ? "bg-accent text-ink hover:brightness-95"
-                      : "bg-ink text-ground hover:bg-sage"
+                      : "bg-ink text-ground hover:bg-teal"
                   }`}
                 >
                   Choose {plan.name}
@@ -208,10 +210,16 @@ export default function Home() {
         </section>
       </main>
 
-      <footer className="bg-ink text-[#cfe0d8]">
+      <footer className="bg-ink text-on-ink">
         <div className="mx-auto flex max-w-6xl flex-col justify-between gap-6 px-4 py-12 sm:flex-row sm:px-8">
-          <div className="flex flex-col gap-2">
-            <span className="font-display text-2xl font-extrabold text-ground">PAWT Concierge</span>
+          <div className="flex flex-col gap-3">
+            <Image
+              src="/pawt-logo.png"
+              alt="PAWT Concierge"
+              width={640}
+              height={299}
+              className="h-16 w-auto self-start"
+            />
             <span className="text-sm">Mason, Ohio · Demo version, not taking bookings yet</span>
           </div>
           <p className="text-sm">A Paws n Wagging Tales LLC service.</p>
