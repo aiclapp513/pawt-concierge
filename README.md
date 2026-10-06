@@ -81,3 +81,7 @@ Clients sign up and log in with [Supabase Auth](https://supabase.com/docs/guides
 | `GET /pets/{id}/documents/{doc}/file`, `DELETE …` | View or remove an uploaded document |
 | `GET /invoices` | Your sent invoices with their lines, newest first |
 | `GET /trips` | Your trips, each tagged in progress, upcoming or past |
+| `GET /plans`, `GET /me/payment` | Plans offered here; your plan, trips used this month and amount due |
+| `PUT /me/subscription` | Choose or switch plan, and pick automatic charging or paying invoices yourself |
+| `GET /me/notification-settings`, `PATCH …` | Text and email choices for trip updates, reminders and billing |
+| `GET /notifications` | The last 50 texts and emails sent to you |

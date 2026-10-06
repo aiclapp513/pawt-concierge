@@ -437,3 +437,23 @@ class Notification(LocationScoped, Base):
     status: Mapped[str] = mapped_column(String(32), default="queued")
     provider_message_id: Mapped[str | None] = mapped_column(String(64))
     sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class NotificationSettings(LocationScoped, Base):
+    """How a client wants to hear from PAWT. No row yet means the defaults below."""
+
+    __tablename__ = "notification_settings"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), unique=True)
+    # Pickup, at the appointment, on the way home, home safe.
+    trip_sms: Mapped[bool] = mapped_column(Boolean, default=True)
+    trip_email: Mapped[bool] = mapped_column(Boolean, default=False)
+    # The day before a trip.
+    reminder_sms: Mapped[bool] = mapped_column(Boolean, default=True)
+    reminder_email: Mapped[bool] = mapped_column(Boolean, default=True)
+    # New invoices, payments and failed charges.
+    billing_sms: Mapped[bool] = mapped_column(Boolean, default=False)
+    billing_email: Mapped[bool] = mapped_column(Boolean, default=True)
+    # Also send to Mobile 2 / Email 2.
+    sms_to_alt_phone: Mapped[bool] = mapped_column(Boolean, default=False)
+    email_to_alt_email: Mapped[bool] = mapped_column(Boolean, default=False)
