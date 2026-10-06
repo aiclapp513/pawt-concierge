@@ -4,7 +4,14 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 
-import { ErrorBanner, Field, errorText, inputClass, secondaryButton } from "@/components/form";
+import {
+  ErrorBanner,
+  Field,
+  errorText,
+  inputClass,
+  primaryButton,
+  secondaryButton,
+} from "@/components/form";
 import PetPhoto from "@/components/PetPhoto";
 import SiteHeader from "@/components/SiteHeader";
 import { apiFetch, type Pet, type Place, type Profile } from "@/lib/api";
@@ -19,7 +26,9 @@ export default function AccountPage() {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [pets, setPets] = useState<Pet[] | null>(null);
   const [places, setPlaces] = useState<Place[] | null>(null);
-  const [newPet, setNewPet] = useState({ name: "", species: "Dog" });
+  const [addingPet, setAddingPet] = useState(false);
+  const [newPet, setNewPet] = useState({ name: "", species: "Dog", breed: "" });
+  const [addError, setAddError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -48,19 +57,27 @@ export default function AccountPage() {
     e.preventDefault();
     if (!token) return;
     setSaving(true);
+    setAddError(null);
     try {
       const pet = await apiFetch<Pet>("/pets", token, {
         method: "POST",
         body: JSON.stringify({
           name: newPet.name.trim(),
           species: newPet.species,
+          breed: newPet.breed.trim() || null,
         }),
       });
       router.push(`/account/pets/${pet.id}`);
     } catch (err) {
-      setError(errorText(err, "Couldn't add the pet. Try again."));
+      setAddError(errorText(err, "Couldn't add the pet. Try again."));
       setSaving(false);
     }
+  }
+
+  function cancelAddPet() {
+    setAddingPet(false);
+    setAddError(null);
+    setNewPet({ name: "", species: "Dog", breed: "" });
   }
 
   const missing = profile
@@ -137,11 +154,24 @@ export default function AccountPage() {
         )}
 
         <section className="flex flex-col gap-5">
-          <h2 className="font-display text-2xl font-bold">My pets</h2>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="font-display text-2xl font-bold">My pets</h2>
+            {!addingPet && (
+              <button
+                type="button"
+                onClick={() => setAddingPet(true)}
+                className="font-semibold text-teal underline underline-offset-4"
+              >
+                Add pet
+              </button>
+            )}
+          </div>
           {pets === null ? null : pets.length === 0 ? (
-            <p className="rounded-2xl border border-dashed border-line bg-surface px-6 py-8 text-center text-ink-soft">
-              No pets yet. Add your first one below.
-            </p>
+            !addingPet && (
+              <p className="rounded-2xl border border-dashed border-line bg-surface px-6 py-8 text-center text-ink-soft">
+                No pets yet. Use Add pet to add your first one.
+              </p>
+            )
           ) : (
             <ul className="grid gap-4 sm:grid-cols-2">
               {pets.map((pet) => (
@@ -173,41 +203,60 @@ export default function AccountPage() {
             </ul>
           )}
 
-          <form
-            onSubmit={addPet}
-            className="flex flex-col gap-4 rounded-2xl bg-surface p-5 ring-1 ring-line sm:flex-row sm:items-end"
-          >
-            <Field id="new-pet-name" label="Add a pet" className="flex-1">
-              <input
-                id="new-pet-name"
-                required
-                maxLength={80}
-                placeholder="Pet's name"
-                value={newPet.name}
-                onChange={(e) => setNewPet({ ...newPet, name: e.target.value })}
-                className={inputClass}
-              />
-            </Field>
-            <Field id="new-pet-species" label="Type" className="sm:w-40">
-              <select
-                id="new-pet-species"
-                value={newPet.species}
-                onChange={(e) => setNewPet({ ...newPet, species: e.target.value })}
-                className={inputClass}
-              >
-                <option>Dog</option>
-                <option>Cat</option>
-                <option>Other</option>
-              </select>
-            </Field>
-            <button
-              type="submit"
-              disabled={saving || !token}
-              className="h-12 rounded-full bg-accent px-6 font-bold text-ink hover:brightness-95 disabled:opacity-60"
+          {addingPet && (
+            <form
+              onSubmit={addPet}
+              className="grid gap-4 rounded-2xl bg-surface p-5 ring-1 ring-teal sm:grid-cols-2 sm:p-6"
             >
-              {saving ? "Adding…" : "Add pet"}
-            </button>
-          </form>
+              <h3 className="font-display text-xl font-bold sm:col-span-2">Add a pet</h3>
+              <Field id="new-pet-name" label="Pet's name">
+                <input
+                  id="new-pet-name"
+                  required
+                  autoFocus
+                  maxLength={80}
+                  value={newPet.name}
+                  onChange={(e) => setNewPet({ ...newPet, name: e.target.value })}
+                  className={inputClass}
+                />
+              </Field>
+              <Field id="new-pet-species" label="Type">
+                <select
+                  id="new-pet-species"
+                  value={newPet.species}
+                  onChange={(e) => setNewPet({ ...newPet, species: e.target.value })}
+                  className={inputClass}
+                >
+                  <option>Dog</option>
+                  <option>Cat</option>
+                  <option>Other</option>
+                </select>
+              </Field>
+              <Field id="new-pet-breed" label="Breed" optional className="sm:col-span-2">
+                <input
+                  id="new-pet-breed"
+                  maxLength={80}
+                  value={newPet.breed}
+                  onChange={(e) => setNewPet({ ...newPet, breed: e.target.value })}
+                  className={inputClass}
+                />
+              </Field>
+              <p className="text-sm text-ink-soft sm:col-span-2">
+                Next you can add a photo, birthday and vaccination records.
+              </p>
+              <div className="sm:col-span-2">
+                <ErrorBanner message={addError} />
+              </div>
+              <div className="flex flex-wrap items-center gap-4 sm:col-span-2">
+                <button type="submit" disabled={saving || !token} className={primaryButton}>
+                  {saving ? "Adding…" : "Save pet"}
+                </button>
+                <button type="button" onClick={cancelAddPet} className={secondaryButton}>
+                  Cancel
+                </button>
+              </div>
+            </form>
+          )}
         </section>
 
         {places && (
