@@ -56,6 +56,7 @@ Step 1 of the build. These are the Postgres tables the FastAPI back end will use
 | Table | Key columns | Notes |
 |---|---|---|
 | `notifications` | id, location_id, user_id, trip_id, channel (sms / email / in_app), body, status, provider_message_id, sent_at | Every message sent |
+| `notification_settings` | id, location_id, user_id (unique), trip_sms, trip_email, reminder_sms, reminder_email, billing_sms, billing_email, sms_to_alt_phone, email_to_alt_email | A client's text and email choices. No row means the defaults |
 
 ---
 

@@ -214,3 +214,50 @@ export type Trip = {
   appointment_at: string | null;
   requested_at: string;
 };
+
+export type Plan = {
+  code: "A" | "B" | "C";
+  name: string;
+  monthly_fee_cents: number;
+  /** 0 = every trip is charged by distance, null = unlimited. */
+  included_trips_per_month: number | null;
+  per_mile_cents: number;
+  waiting_included: boolean;
+  wait_first_block_minutes: number;
+  wait_first_block_cents: number;
+  wait_extra_block_minutes: number;
+  wait_extra_block_cents: number;
+};
+
+export type Payment = {
+  subscription: {
+    plan: Plan;
+    status: "active" | "paused" | "cancelled" | "past_due";
+    autopay: boolean;
+    current_period_start: string | null;
+    current_period_end: string | null;
+    trips_used_this_period: number;
+  } | null;
+  amount_due_cents: number;
+  open_invoices: number;
+};
+
+export type NotificationSettings = {
+  trip_sms: boolean;
+  trip_email: boolean;
+  reminder_sms: boolean;
+  reminder_email: boolean;
+  billing_sms: boolean;
+  billing_email: boolean;
+  sms_to_alt_phone: boolean;
+  email_to_alt_email: boolean;
+};
+
+export type SentNotification = {
+  id: string;
+  channel: "sms" | "email" | "in_app";
+  body: string;
+  status: string;
+  sent_at: string | null;
+  created_at: string;
+};

@@ -4,6 +4,8 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 
 import DocumentsTab from "@/components/account/DocumentsTab";
+import NotificationsTab from "@/components/account/NotificationsTab";
+import PaymentTab from "@/components/account/PaymentTab";
 import ProfileTab from "@/components/account/ProfileTab";
 import TripsTab from "@/components/account/TripsTab";
 import { ErrorBanner, errorText, secondaryButton } from "@/components/form";
@@ -16,6 +18,8 @@ const TABS = [
   { id: "profile", label: "My profile" },
   { id: "documents", label: "Documents" },
   { id: "trips", label: "Trips" },
+  { id: "payment", label: "Payment" },
+  { id: "notifications", label: "Notifications" },
 ] as const;
 
 type TabId = (typeof TABS)[number]["id"];
@@ -112,6 +116,8 @@ function Account() {
           {tab === "profile" && <ProfileTab token={token} profile={profile} />}
           {tab === "documents" && <DocumentsTab token={token} />}
           {tab === "trips" && <TripsTab token={token} />}
+          {tab === "payment" && <PaymentTab token={token} />}
+          {tab === "notifications" && <NotificationsTab token={token} profile={profile} />}
         </div>
       </main>
     </div>
