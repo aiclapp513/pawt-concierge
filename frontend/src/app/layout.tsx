@@ -26,7 +26,11 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <body className={`${bricolage.variable} ${figtree.variable} font-sans antialiased`}>
+      {/* Browser extensions like Grammarly add attributes to <body>; ignore those in dev. */}
+      <body
+        className={`${bricolage.variable} ${figtree.variable} font-sans antialiased`}
+        suppressHydrationWarning
+      >
         {children}
       </body>
     </html>

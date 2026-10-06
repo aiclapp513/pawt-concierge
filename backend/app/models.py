@@ -45,6 +45,11 @@ class Role(StrEnum):
     CLIENT = "client"
 
 
+class PetSex(StrEnum):
+    MALE = "male"
+    FEMALE = "female"
+
+
 class ProviderKind(StrEnum):
     VET = "vet"
     GROOMER = "groomer"
@@ -138,8 +143,10 @@ class User(IdMixin, Base):
 
     auth_id: Mapped[str | None] = mapped_column(String(64), unique=True)
     full_name: Mapped[str] = mapped_column(String(120))
-    phone: Mapped[str | None] = mapped_column(String(32))
-    email: Mapped[str | None] = mapped_column(String(255))
+    phone: Mapped[str | None] = mapped_column(String(32))  # Mobile 1: gets trip texts
+    phone_alt: Mapped[str | None] = mapped_column(String(32))
+    email: Mapped[str | None] = mapped_column(String(255))  # Login email
+    email_alt: Mapped[str | None] = mapped_column(String(255))
 
     memberships: Mapped[list["Membership"]] = relationship(back_populates="user")
 
@@ -166,6 +173,7 @@ class Address(LocationScoped, Base):
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), index=True)
     label: Mapped[str] = mapped_column(String(40), default="Home")
     line1: Mapped[str] = mapped_column(String(255))
+    line2: Mapped[str | None] = mapped_column(String(255))
     city: Mapped[str] = mapped_column(String(80))
     state: Mapped[str] = mapped_column(String(2))
     zip: Mapped[str] = mapped_column(String(10))
@@ -181,11 +189,31 @@ class Pet(LocationScoped, Base):
     name: Mapped[str] = mapped_column(String(80))
     species: Mapped[str] = mapped_column(String(40))
     breed: Mapped[str | None] = mapped_column(String(80))
+    sex: Mapped[PetSex | None] = mapped_column(enum_column(PetSex))
+    spayed_neutered: Mapped[bool | None] = mapped_column(Boolean)
     birth_date: Mapped[date | None] = mapped_column(Date)
     weight_lbs: Mapped[float | None] = mapped_column(Float)
     temperament: Mapped[str | None] = mapped_column(Text)
     medical_notes: Mapped[str | None] = mapped_column(Text)
     photo_url: Mapped[str | None] = mapped_column(String(500))
+
+    vaccinations: Mapped[list["PetVaccination"]] = relationship(
+        back_populates="pet", cascade="all, delete-orphan", order_by="PetVaccination.created_at"
+    )
+
+
+class PetVaccination(LocationScoped, Base):
+    """One vaccine a pet has had. The certificate file, when uploaded, is a PetDocument."""
+
+    __tablename__ = "pet_vaccinations"
+
+    pet_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("pets.id"), index=True)
+    vaccine: Mapped[str] = mapped_column(String(80))
+    given_on: Mapped[date | None] = mapped_column(Date)
+    expires_on: Mapped[date | None] = mapped_column(Date)
+    clinic: Mapped[str | None] = mapped_column(String(160))
+
+    pet: Mapped[Pet] = relationship(back_populates="vaccinations")
 
 
 class PetDocument(LocationScoped, Base):

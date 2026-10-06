@@ -12,7 +12,7 @@ app = FastAPI(title="PAWT Concierge API", version="0.1.0")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origins,
-    allow_methods=["GET", "POST", "PATCH", "DELETE"],
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
     allow_headers=["authorization", "content-type"],
 )
 app.include_router(accounts_router)

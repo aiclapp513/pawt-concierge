@@ -46,7 +46,9 @@ def test_second_sign_in_reuses_the_same_user(client, db):
 
 def test_update_profile(client):
     headers = auth_header(make_token())
-    resp = client.patch("/me", headers=headers, json={"full_name": "Jamie Lee", "phone": "555"})
+    resp = client.patch(
+        "/me", headers=headers, json={"full_name": "Jamie Lee", "phone": "(513) 555-0142"}
+    )
     assert resp.status_code == 200
     assert client.get("/me", headers=headers).json()["full_name"] == "Jamie Lee"
 
