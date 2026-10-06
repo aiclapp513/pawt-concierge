@@ -11,18 +11,20 @@ Step 1 of the build. These are the Postgres tables the FastAPI back end will use
 | Table | Key columns | Notes |
 |---|---|---|
 | `locations` | id, name ("PAWT Mason"), base_address, base_lat, base_lng, service_radius_miles (25), timezone, sms_number, stripe_account_id, is_active | One row per tenant |
-| `users` | id, auth_id (Supabase), full_name, phone, email, created_at | One person, may hold several roles |
+| `users` | id, auth_id (Supabase), full_name, phone, phone_alt, email, email_alt, created_at | One person, may hold several roles. phone gets SMS; email is the login email |
 | `memberships` | id, user_id, location_id, role (`platform_owner` / `location_admin` / `handler` / `client`) | Role per location. A platform owner sees all locations |
 
 ## Clients and pets
 
 | Table | Key columns | Notes |
 |---|---|---|
-| `addresses` | id, location_id, user_id, label (Home/Work), line1, city, state, zip, lat, lng, in_service_area | Checked against the location's radius when saved |
-| `pets` | id, location_id, owner_user_id, name, species, breed, birth_date, weight_lbs, temperament, medical_notes, photo_url | |
-| `pet_documents` | id, location_id, pet_id, kind (vaccination / vet_record / other), file_url, expires_on | Vaccine expiry drives reminders later |
-| `providers` | id, location_id, kind (vet / groomer / other), name, address, lat, lng, phone | Clinics and stores, no logins |
-| `client_providers` | user_id, provider_id, label ("My vet") | Saved favorites |
+| `addresses` | id, location_id, user_id, label (Home/Work), line1, line2, city, state, zip, lat, lng, in_service_area | Checked against the location's radius when saved |
+| `pets` | id, location_id, owner_user_id, name, species, breed, sex (male / female), spayed_neutered, birth_date, weight_lbs, temperament, medical_notes, photo_url | Age is worked out from birth_date |
+| `pet_photos` | id, location_id, pet_id (unique), content_type, data | The pet's photo, shrunk to an 800px JPEG and stored in the database so the demo needs no file storage |
+| `pet_vaccinations` | id, location_id, pet_id, vaccine, given_on, expires_on, clinic | Shown as current, expiring soon (30 days), expired, or no expiry |
+| `pet_documents` | id, location_id, pet_id, kind (vaccination / vet_record / other), file_url, expires_on | Uploaded files such as vaccine certificates (later) |
+| `providers` | id, location_id, kind (vet / groomer / boarding / other), name, address, lat, lng, phone, created_by_user_id | Clinics, salons and boarding places, no logins. created_by_user_id is set when a client typed it in |
+| `client_providers` | user_id, provider_id, label, contact_name, is_preferred | A client's saved places ("My places"). contact_name is e.g. their groomer's name; one preferred place per kind |
 
 ## Plans and subscriptions
 

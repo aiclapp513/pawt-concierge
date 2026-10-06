@@ -68,6 +68,12 @@ Clients sign up and log in with [Supabase Auth](https://supabase.com/docs/guides
 
 | Endpoint | What it does |
 |---|---|
-| `GET /me`, `PATCH /me` | Read or update your name and phone |
+| `GET /me`, `PATCH /me` | Read or update your name, two mobiles and second email |
+| `PUT /me/address` | Set your home address (where pickups happen) |
 | `GET /pets`, `POST /pets` | List or add your pets |
-| `PATCH /pets/{id}`, `DELETE /pets/{id}` | Edit or remove one of your pets |
+| `GET /pets/{id}`, `PATCH /pets/{id}`, `DELETE /pets/{id}` | Read, edit or remove one of your pets |
+| `GET /pets/{id}/vaccinations`, `POST …` | List or add a pet's vaccination records |
+| `PATCH /pets/{id}/vaccinations/{vid}`, `DELETE …` | Edit or remove a vaccination record |
+| `PUT /pets/{id}/photo`, `GET …`, `DELETE …` | Upload (shrunk to a small JPEG), view or remove a pet's photo |
+| `GET /places`, `POST /places` | List or add your vet, groomer and boarding places |
+| `PATCH /places/{id}`, `DELETE /places/{id}` | Edit, make preferred, or remove a saved place |
