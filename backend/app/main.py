@@ -7,8 +7,10 @@ from pydantic import BaseModel, Field
 from app import pricing
 from app.accounts import router as accounts_router
 from app.config import settings
+from app.documents import router as documents_router
 from app.pet_photos import router as pet_photos_router
 from app.places import router as places_router
+from app.trips import router as trips_router
 
 app = FastAPI(title="PAWT Concierge API", version="0.1.0")
 app.add_middleware(
@@ -20,6 +22,8 @@ app.add_middleware(
 app.include_router(accounts_router)
 app.include_router(pet_photos_router)
 app.include_router(places_router)
+app.include_router(documents_router)
+app.include_router(trips_router)
 
 PLANS = {"A": pricing.PLAN_A, "B": pricing.PLAN_B, "C": pricing.PLAN_C}
 

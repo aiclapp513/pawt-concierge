@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 
 import { PawIcon } from "@/components/icons";
-import { apiImage } from "@/lib/api";
+import { apiBlobUrl } from "@/lib/api";
 
 /** A pet's photo, or a paw when there isn't one. Photos need sign-in, so they load via fetch. */
 export default function PetPhoto({
@@ -26,7 +26,7 @@ export default function PetPhoto({
     }
     let objectUrl: string | null = null;
     let cancelled = false;
-    apiImage(photoUrl, token)
+    apiBlobUrl(photoUrl, token)
       .then((url) => {
         objectUrl = url;
         if (!cancelled) setSrc(url);
