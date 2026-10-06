@@ -1,76 +1,67 @@
 "use client";
 
-import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useState } from "react";
 
-import { ErrorBanner, Field, errorText, inputClass, secondaryButton } from "@/components/form";
-import PetPhoto from "@/components/PetPhoto";
+import DocumentsTab from "@/components/account/DocumentsTab";
+import ProfileTab from "@/components/account/ProfileTab";
+import TripsTab from "@/components/account/TripsTab";
+import { ErrorBanner, errorText, secondaryButton } from "@/components/form";
 import SiteHeader from "@/components/SiteHeader";
-import { apiFetch, type Pet, type Place, type Profile } from "@/lib/api";
-import { formatPhone, petAge } from "@/lib/format";
-import { PLACE_KINDS } from "@/lib/places";
+import { apiFetch, type Profile } from "@/lib/api";
 import { supabase } from "@/lib/supabase";
 import { useAccessToken } from "@/lib/useAccessToken";
 
-export default function AccountPage() {
-  const router = useRouter();
-  const token = useAccessToken();
-  const [profile, setProfile] = useState<Profile | null>(null);
-  const [pets, setPets] = useState<Pet[] | null>(null);
-  const [places, setPlaces] = useState<Place[] | null>(null);
-  const [newPet, setNewPet] = useState({ name: "", species: "Dog" });
-  const [error, setError] = useState<string | null>(null);
-  const [saving, setSaving] = useState(false);
+const TABS = [
+  { id: "profile", label: "My profile" },
+  { id: "documents", label: "Documents" },
+  { id: "trips", label: "Trips" },
+] as const;
 
-  const load = useCallback(async (t: string) => {
-    try {
-      const [me, myPets, myPlaces] = await Promise.all([
-        apiFetch<Profile>("/me", t),
-        apiFetch<Pet[]>("/pets", t),
-        apiFetch<Place[]>("/places", t),
-      ]);
-      setProfile(me);
-      setPets(myPets);
-      setPlaces(myPlaces);
-      setError(null);
-    } catch (err) {
-      setError(errorText(err, "Can't reach PAWT right now. Try again shortly."));
-    }
-  }, []);
+type TabId = (typeof TABS)[number]["id"];
+
+export default function AccountPage() {
+  // Reading the ?tab= in the address bar needs a Suspense boundary in Next.js.
+  return (
+    <Suspense>
+      <Account />
+    </Suspense>
+  );
+}
+
+function Account() {
+  const token = useAccessToken();
+  const router = useRouter();
+  const pathname = usePathname();
+  const params = useSearchParams();
+  const tab: TabId = TABS.find((t) => t.id === params.get("tab"))?.id ?? "profile";
+  const [profile, setProfile] = useState<Profile | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (token) load(token);
-  }, [token, load]);
-
-  // Add a pet with just a name and type, then fill in the rest on its profile page.
-  async function addPet(e: React.FormEvent) {
-    e.preventDefault();
     if (!token) return;
-    setSaving(true);
-    try {
-      const pet = await apiFetch<Pet>("/pets", token, {
-        method: "POST",
-        body: JSON.stringify({
-          name: newPet.name.trim(),
-          species: newPet.species,
-        }),
-      });
-      router.push(`/account/pets/${pet.id}`);
-    } catch (err) {
-      setError(errorText(err, "Couldn't add the pet. Try again."));
-      setSaving(false);
-    }
+    apiFetch<Profile>("/me", token)
+      .then(setProfile)
+      .catch((err) => setError(errorText(err, "Can't reach PAWT right now. Try again shortly.")));
+  }, [token]);
+
+  // The tab lives in the address (/account?tab=documents) so links and the back button work.
+  function show(id: TabId) {
+    router.replace(id === "profile" ? pathname : `${pathname}?tab=${id}`, { scroll: false });
   }
 
-  const missing = profile
-    ? [!profile.phone && "a mobile number", !profile.address && "your home address"].filter(Boolean)
-    : [];
+  function onTabKey(e: React.KeyboardEvent, index: number) {
+    const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+    if (!step) return;
+    const next = TABS[(index + step + TABS.length) % TABS.length];
+    show(next.id);
+    document.getElementById(`tab-${next.id}`)?.focus();
+  }
 
   return (
     <div className="flex min-h-screen flex-col">
       <SiteHeader />
-      <main className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-10 px-4 py-12 sm:px-8">
+      <main className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-8 px-4 py-12 sm:px-8">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div className="flex flex-col gap-1">
             <span className="text-sm font-semibold tracking-[0.1em] text-teal uppercase">
@@ -85,188 +76,44 @@ export default function AccountPage() {
           </button>
         </div>
 
+        <div
+          role="tablist"
+          aria-label="My account"
+          className="-mx-4 flex gap-1 overflow-x-auto border-b border-line px-4 sm:mx-0 sm:px-0"
+        >
+          {TABS.map(({ id, label }, index) => {
+            const active = id === tab;
+            return (
+              <button
+                key={id}
+                id={`tab-${id}`}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                aria-controls={`panel-${id}`}
+                tabIndex={active ? 0 : -1}
+                onClick={() => show(id)}
+                onKeyDown={(e) => onTabKey(e, index)}
+                className={`-mb-px shrink-0 border-b-[3px] px-4 py-3 font-semibold whitespace-nowrap ${
+                  active
+                    ? "border-accent text-ink"
+                    : "border-transparent text-ink-soft hover:text-teal"
+                }`}
+              >
+                {label}
+              </button>
+            );
+          })}
+        </div>
+
         <ErrorBanner message={error} />
 
-        {missing.length > 0 && (
-          <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-accent/20 px-6 py-5">
-            <p className="text-ink">
-              Add {missing.join(" and ")} so we can pick up your pet and text you updates.
-            </p>
-            <Link
-              href="/account/details"
-              className="rounded-full bg-ink px-5 py-2.5 font-semibold text-ground hover:bg-teal"
-            >
-              Add details
-            </Link>
-          </div>
-        )}
-
-        {profile && (
-          <section className="flex flex-col gap-5 rounded-[28px] bg-surface p-6 ring-1 ring-line sm:p-8">
-            <div className="flex items-center justify-between gap-4">
-              <h2 className="font-display text-2xl font-bold">My details</h2>
-              <Link
-                href="/account/details"
-                className="font-semibold text-teal underline underline-offset-4"
-              >
-                Edit
-              </Link>
-            </div>
-            <dl className="grid gap-x-8 gap-y-4 sm:grid-cols-2">
-              <Detail label="Mobile">
-                {[formatPhone(profile.phone), formatPhone(profile.phone_alt)]
-                  .filter(Boolean)
-                  .join(" · ") || "Not added"}
-              </Detail>
-              <Detail label="Email">
-                {[profile.email, profile.email_alt].filter(Boolean).join(" · ")}
-              </Detail>
-              <Detail label="Home address" className="sm:col-span-2">
-                {profile.address
-                  ? [
-                      profile.address.line1,
-                      profile.address.line2,
-                      `${profile.address.city}, ${profile.address.state} ${profile.address.zip}`,
-                    ]
-                      .filter(Boolean)
-                      .join(", ")
-                  : "Not added"}
-              </Detail>
-            </dl>
-          </section>
-        )}
-
-        <section className="flex flex-col gap-5">
-          <h2 className="font-display text-2xl font-bold">My pets</h2>
-          {pets === null ? null : pets.length === 0 ? (
-            <p className="rounded-2xl border border-dashed border-line bg-surface px-6 py-8 text-center text-ink-soft">
-              No pets yet. Add your first one below.
-            </p>
-          ) : (
-            <ul className="grid gap-4 sm:grid-cols-2">
-              {pets.map((pet) => (
-                <li key={pet.id}>
-                  <Link
-                    href={`/account/pets/${pet.id}`}
-                    className="flex items-center gap-4 rounded-2xl bg-surface p-5 ring-1 ring-line hover:ring-teal"
-                  >
-                    <PetPhoto
-                      photoUrl={pet.photo_url}
-                      token={token}
-                      name={pet.name}
-                      className="size-14 rounded-xl"
-                    />
-                    <span className="flex min-w-0 flex-1 flex-col gap-1">
-                      <span className="text-lg font-bold">{pet.name}</span>
-                      <span className="text-sm text-ink-soft">
-                        {[pet.species, pet.breed, petAge(pet.birth_date)]
-                          .filter(Boolean)
-                          .join(" · ")}
-                      </span>
-                    </span>
-                    <span aria-hidden="true" className="text-xl text-muted">
-                      ›
-                    </span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          )}
-
-          <form
-            onSubmit={addPet}
-            className="flex flex-col gap-4 rounded-2xl bg-surface p-5 ring-1 ring-line sm:flex-row sm:items-end"
-          >
-            <Field id="new-pet-name" label="Add a pet" className="flex-1">
-              <input
-                id="new-pet-name"
-                required
-                maxLength={80}
-                placeholder="Pet's name"
-                value={newPet.name}
-                onChange={(e) => setNewPet({ ...newPet, name: e.target.value })}
-                className={inputClass}
-              />
-            </Field>
-            <Field id="new-pet-species" label="Type" className="sm:w-40">
-              <select
-                id="new-pet-species"
-                value={newPet.species}
-                onChange={(e) => setNewPet({ ...newPet, species: e.target.value })}
-                className={inputClass}
-              >
-                <option>Dog</option>
-                <option>Cat</option>
-                <option>Other</option>
-              </select>
-            </Field>
-            <button
-              type="submit"
-              disabled={saving || !token}
-              className="h-12 rounded-full bg-accent px-6 font-bold text-ink hover:brightness-95 disabled:opacity-60"
-            >
-              {saving ? "Adding…" : "Add pet"}
-            </button>
-          </form>
-        </section>
-
-        {places && (
-          <section className="flex flex-col gap-5 rounded-[28px] bg-surface p-6 ring-1 ring-line sm:p-8">
-            <div className="flex items-center justify-between gap-4">
-              <h2 className="font-display text-2xl font-bold">My places</h2>
-              <Link
-                href="/account/places"
-                className="font-semibold text-teal underline underline-offset-4"
-              >
-                {places.length ? "Manage" : "Add places"}
-              </Link>
-            </div>
-            <dl className="grid gap-x-8 gap-y-4 sm:grid-cols-3">
-              {PLACE_KINDS.map(({ kind, title }) => {
-                const preferred = places.find((p) => p.kind === kind && p.preferred);
-                return (
-                  <Detail key={kind} label={`Preferred ${title.toLowerCase()}`}>
-                    {preferred ? (
-                      <>
-                        <span className="font-semibold">{preferred.name}</span>
-                        {preferred.contact_name && (
-                          <span className="block text-sm text-ink-soft">
-                            {preferred.contact_name}
-                          </span>
-                        )}
-                        {preferred.phone && (
-                          <span className="block text-sm text-ink-soft">
-                            {formatPhone(preferred.phone)}
-                          </span>
-                        )}
-                      </>
-                    ) : (
-                      <span className="text-ink-soft">Not added</span>
-                    )}
-                  </Detail>
-                );
-              })}
-            </dl>
-          </section>
-        )}
+        <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`}>
+          {tab === "profile" && <ProfileTab token={token} profile={profile} />}
+          {tab === "documents" && <DocumentsTab token={token} />}
+          {tab === "trips" && <TripsTab token={token} />}
+        </div>
       </main>
-    </div>
-  );
-}
-
-function Detail({
-  label,
-  className = "",
-  children,
-}: {
-  label: string;
-  className?: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <div className={`flex flex-col gap-1 ${className}`}>
-      <dt className="text-sm font-semibold text-muted">{label}</dt>
-      <dd className="break-words">{children}</dd>
     </div>
   );
 }

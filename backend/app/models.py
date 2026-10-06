@@ -206,6 +206,9 @@ class Pet(LocationScoped, Base):
     vaccinations: Mapped[list["PetVaccination"]] = relationship(
         back_populates="pet", cascade="all, delete-orphan", order_by="PetVaccination.created_at"
     )
+    documents: Mapped[list["PetDocument"]] = relationship(
+        back_populates="pet", cascade="all, delete-orphan", order_by="PetDocument.created_at"
+    )
 
 
 class PetVaccination(LocationScoped, Base):
@@ -238,12 +241,23 @@ class PetPhoto(LocationScoped, Base):
 
 
 class PetDocument(LocationScoped, Base):
+    """A file the client uploaded for a pet, such as a vaccine certificate or vet record.
+
+    Kept in the database like pet photos. The file bytes load only when asked for.
+    """
+
     __tablename__ = "pet_documents"
 
     pet_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("pets.id"), index=True)
     kind: Mapped[DocumentKind] = mapped_column(enum_column(DocumentKind))
-    file_url: Mapped[str] = mapped_column(String(500))
+    title: Mapped[str] = mapped_column(String(160))
+    filename: Mapped[str] = mapped_column(String(255))
+    content_type: Mapped[str] = mapped_column(String(80))
+    size_bytes: Mapped[int] = mapped_column(Integer)
+    data: Mapped[bytes] = mapped_column(LargeBinary, deferred=True)
     expires_on: Mapped[date | None] = mapped_column(Date)
+
+    pet: Mapped[Pet] = relationship(back_populates="documents")
 
 
 class Provider(LocationScoped, Base):

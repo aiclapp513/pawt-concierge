@@ -22,7 +22,7 @@ Step 1 of the build. These are the Postgres tables the FastAPI back end will use
 | `pets` | id, location_id, owner_user_id, name, species, breed, sex (male / female), spayed_neutered, birth_date, weight_lbs, temperament, medical_notes, photo_url | Age is worked out from birth_date |
 | `pet_photos` | id, location_id, pet_id (unique), content_type, data | The pet's photo, shrunk to an 800px JPEG and stored in the database so the demo needs no file storage |
 | `pet_vaccinations` | id, location_id, pet_id, vaccine, given_on, expires_on, clinic | Shown as current, expiring soon (30 days), expired, or no expiry |
-| `pet_documents` | id, location_id, pet_id, kind (vaccination / vet_record / other), file_url, expires_on | Uploaded files such as vaccine certificates (later) |
+| `pet_documents` | id, location_id, pet_id, kind (vaccination / vet_record / other), title, filename, content_type, size_bytes, data, expires_on | Uploaded PDFs and photos such as vaccine certificates, stored in the database. Shown on the Documents tab |
 | `providers` | id, location_id, kind (vet / groomer / boarding / other), name, address, lat, lng, phone, created_by_user_id | Clinics, salons and boarding places, no logins. created_by_user_id is set when a client typed it in |
 | `client_providers` | user_id, provider_id, label, contact_name, is_preferred | A client's saved places ("My places"). contact_name is e.g. their groomer's name; one preferred place per kind |
 

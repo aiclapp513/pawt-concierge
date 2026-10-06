@@ -77,3 +77,7 @@ Clients sign up and log in with [Supabase Auth](https://supabase.com/docs/guides
 | `PUT /pets/{id}/photo`, `GET …`, `DELETE …` | Upload (shrunk to a small JPEG), view or remove a pet's photo |
 | `GET /places`, `POST /places` | List or add your vet, groomer and boarding places |
 | `PATCH /places/{id}`, `DELETE /places/{id}` | Edit, make preferred, or remove a saved place |
+| `GET /documents`, `POST /pets/{id}/documents` | List all your pets' documents, or upload one (PDF or photo, up to 10 MB) |
+| `GET /pets/{id}/documents/{doc}/file`, `DELETE …` | View or remove an uploaded document |
+| `GET /invoices` | Your sent invoices with their lines, newest first |
+| `GET /trips` | Your trips, each tagged in progress, upcoming or past |

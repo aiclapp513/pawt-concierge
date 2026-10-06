@@ -81,11 +81,26 @@ export async function apiUpload<T>(path: string, token: string, file: File): Pro
 }
 
 /** Loads an image that needs sign-in, as a URL an <img> can show. */
-export async function apiImage(path: string, token: string): Promise<string> {
+/** Sends a multipart form, e.g. a document upload with its details. */
+export async function apiForm<T>(path: string, token: string, form: FormData): Promise<T> {
+  const res = await fetch(`${API_URL}${path}`, {
+    method: "POST",
+    headers: { authorization: `Bearer ${token}` },
+    body: form,
+  });
+  if (!res.ok) {
+    const body = await res.json().catch(() => null);
+    throw new ApiError(res.status, errorDetail(body?.detail) ?? `Upload failed (${res.status})`);
+  }
+  return res.json();
+}
+
+/** Fetches a signed-in file (a photo or document) and returns a local URL to show it. */
+export async function apiBlobUrl(path: string, token: string): Promise<string> {
   const res = await fetch(`${API_URL}${path}`, {
     headers: { authorization: `Bearer ${token}` },
   });
-  if (!res.ok) throw new ApiError(res.status, `Image failed (${res.status})`);
+  if (!res.ok) throw new ApiError(res.status, `Couldn't open the file (${res.status})`);
   return URL.createObjectURL(await res.blob());
 }
 
@@ -153,3 +168,49 @@ export type Place = {
 };
 
 export type PlaceInput = Omit<Place, "id">;
+
+export type DocumentKind = "vaccination" | "vet_record" | "other";
+
+export type PetDocument = {
+  id: string;
+  pet_id: string;
+  pet_name: string;
+  kind: DocumentKind;
+  title: string;
+  filename: string;
+  content_type: string;
+  size_bytes: number;
+  expires_on: string | null;
+  uploaded_at: string;
+  file_url: string;
+};
+
+export type InvoiceStatus = "open" | "paid" | "void";
+
+export type Invoice = {
+  id: string;
+  period_start: string;
+  period_end: string;
+  status: InvoiceStatus;
+  total_cents: number;
+  sent_at: string | null;
+  paid_at: string | null;
+  lines: { description: string; quantity: number; unit_cents: number; amount_cents: number }[];
+};
+
+export type TripStage = "in_progress" | "upcoming" | "past";
+
+export type Trip = {
+  id: string;
+  pet_id: string;
+  pet_name: string;
+  provider_name: string;
+  provider_kind: "vet" | "groomer" | "boarding" | "other";
+  service_type: string;
+  booking_mode: "pawt_books" | "client_booked";
+  wait_mode: "wait" | "drop_and_return";
+  status: string;
+  stage: TripStage;
+  appointment_at: string | null;
+  requested_at: string;
+};
