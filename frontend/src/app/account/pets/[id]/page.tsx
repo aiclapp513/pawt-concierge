@@ -1,7 +1,7 @@
 "use client";
 
 import { useParams, useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import {
   BackLink,
@@ -14,13 +14,28 @@ import {
   secondaryButton,
   textareaClass,
 } from "@/components/form";
+import PetPhoto from "@/components/PetPhoto";
 import SiteHeader from "@/components/SiteHeader";
-import { apiFetch, type Pet, type PetSex, type Vaccination, type VaccineStatus } from "@/lib/api";
+import {
+  apiFetch,
+  apiUpload,
+  type Pet,
+  type PetSex,
+  type Vaccination,
+  type VaccineStatus,
+} from "@/lib/api";
 import { formatDate, petAge, todayIso } from "@/lib/format";
 import { useAccessToken } from "@/lib/useAccessToken";
 
 const VACCINES: Record<string, string[]> = {
-  Dog: ["Rabies", "DHPP (Distemper/Parvo)", "Bordetella", "Leptospirosis", "Canine Influenza", "Lyme"],
+  Dog: [
+    "Rabies",
+    "DHPP (Distemper/Parvo)",
+    "Bordetella",
+    "Leptospirosis",
+    "Canine Influenza",
+    "Lyme",
+  ],
   Cat: ["Rabies", "FVRCP", "FeLV (Feline Leukemia)"],
 };
 
@@ -28,7 +43,10 @@ const STATUS: Record<VaccineStatus, { label: string; className: string }> = {
   current: { label: "Current", className: "bg-teal-tint text-teal" },
   expiring_soon: { label: "Expires soon", className: "bg-accent/25 text-ink" },
   expired: { label: "Expired", className: "bg-[#fbe9e4] text-[#8a2d17]" },
-  no_expiry: { label: "No expiry date", className: "bg-ground text-muted ring-1 ring-line" },
+  no_expiry: {
+    label: "No expiry date",
+    className: "bg-ground text-muted ring-1 ring-line",
+  },
 };
 
 type ProfileForm = {
@@ -70,6 +88,8 @@ export default function PetProfilePage() {
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [addingVaccine, setAddingVaccine] = useState(false);
+  const [photoBusy, setPhotoBusy] = useState(false);
+  const fileInput = useRef<HTMLInputElement>(null);
 
   const load = useCallback(
     async (t: string) => {
@@ -128,6 +148,34 @@ export default function PetProfilePage() {
     }
   }
 
+  async function uploadPhoto(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = ""; // Let the same file be picked again later.
+    if (!token || !file) return;
+    setPhotoBusy(true);
+    setError(null);
+    try {
+      const updated = await apiUpload<Pet>(`/pets/${id}/photo`, token, file);
+      setPet(updated);
+    } catch (err) {
+      setError(errorText(err, "Couldn't upload the photo. Try again."));
+    } finally {
+      setPhotoBusy(false);
+    }
+  }
+
+  async function removePhoto() {
+    if (!token) return;
+    setPhotoBusy(true);
+    try {
+      setPet(await apiFetch<Pet>(`/pets/${id}/photo`, token, { method: "DELETE" }));
+    } catch (err) {
+      setError(errorText(err, "Couldn't remove the photo. Try again."));
+    } finally {
+      setPhotoBusy(false);
+    }
+  }
+
   async function removePet() {
     if (!token || !pet) return;
     if (!window.confirm(`Remove ${pet.name} and all of ${pet.name}'s records?`)) return;
@@ -166,7 +214,9 @@ export default function PetProfilePage() {
   async function removeVaccine(record: Vaccination) {
     if (!token) return;
     try {
-      await apiFetch<void>(`/pets/${id}/vaccinations/${record.id}`, token, { method: "DELETE" });
+      await apiFetch<void>(`/pets/${id}/vaccinations/${record.id}`, token, {
+        method: "DELETE",
+      });
       setVaccinations((v) => v.filter((x) => x.id !== record.id));
     } catch (err) {
       setVaccineError(errorText(err, "Couldn't remove the vaccination. Try again."));
@@ -181,11 +231,51 @@ export default function PetProfilePage() {
       <SiteHeader />
       <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-8 px-4 py-12 sm:px-8">
         <BackLink href="/account">My account</BackLink>
-        <div className="flex flex-col gap-1">
-          <span className="text-sm font-semibold tracking-[0.1em] text-teal uppercase">
-            Pet profile
-          </span>
-          <h1 className="font-display text-4xl font-extrabold">{pet?.name ?? "Loading…"}</h1>
+        <div className="flex flex-wrap items-center gap-6">
+          <PetPhoto
+            photoUrl={pet?.photo_url ?? null}
+            token={token}
+            name={pet?.name ?? "Pet"}
+            className="size-28 rounded-3xl sm:size-32"
+          />
+          <div className="flex flex-col gap-3">
+            <div className="flex flex-col gap-1">
+              <span className="text-sm font-semibold tracking-[0.1em] text-teal uppercase">
+                Pet profile
+              </span>
+              <h1 className="font-display text-4xl font-extrabold">{pet?.name ?? "Loading…"}</h1>
+            </div>
+            {pet && (
+              <div className="flex flex-wrap items-center gap-4">
+                <input
+                  ref={fileInput}
+                  type="file"
+                  accept="image/*"
+                  onChange={uploadPhoto}
+                  className="hidden"
+                  aria-label="Choose a photo"
+                />
+                <button
+                  type="button"
+                  disabled={photoBusy}
+                  onClick={() => fileInput.current?.click()}
+                  className="rounded-full bg-ink px-5 py-2.5 font-semibold text-ground hover:bg-teal disabled:opacity-60"
+                >
+                  {photoBusy ? "Uploading…" : pet.photo_url ? "Change photo" : "Add photo"}
+                </button>
+                {pet.photo_url && (
+                  <button
+                    type="button"
+                    disabled={photoBusy}
+                    onClick={removePhoto}
+                    className="text-sm font-semibold text-muted underline underline-offset-4 hover:text-ink"
+                  >
+                    Remove photo
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
         </div>
         <ErrorBanner message={error} />
 

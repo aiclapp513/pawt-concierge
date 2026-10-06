@@ -5,10 +5,11 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 
 import { ErrorBanner, Field, errorText, inputClass, secondaryButton } from "@/components/form";
-import { PawIcon } from "@/components/icons";
+import PetPhoto from "@/components/PetPhoto";
 import SiteHeader from "@/components/SiteHeader";
-import { apiFetch, type Pet, type Profile } from "@/lib/api";
+import { apiFetch, type Pet, type Place, type Profile } from "@/lib/api";
 import { formatPhone, petAge } from "@/lib/format";
+import { PLACE_KINDS } from "@/lib/places";
 import { supabase } from "@/lib/supabase";
 import { useAccessToken } from "@/lib/useAccessToken";
 
@@ -16,19 +17,22 @@ export default function AccountPage() {
   const router = useRouter();
   const token = useAccessToken();
   const [profile, setProfile] = useState<Profile | null>(null);
-  const [pets, setPets] = useState<Pet[]>([]);
+  const [pets, setPets] = useState<Pet[] | null>(null);
+  const [places, setPlaces] = useState<Place[] | null>(null);
   const [newPet, setNewPet] = useState({ name: "", species: "Dog" });
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
   const load = useCallback(async (t: string) => {
     try {
-      const [me, myPets] = await Promise.all([
+      const [me, myPets, myPlaces] = await Promise.all([
         apiFetch<Profile>("/me", t),
         apiFetch<Pet[]>("/pets", t),
+        apiFetch<Place[]>("/places", t),
       ]);
       setProfile(me);
       setPets(myPets);
+      setPlaces(myPlaces);
       setError(null);
     } catch (err) {
       setError(errorText(err, "Can't reach PAWT right now. Try again shortly."));
@@ -47,7 +51,10 @@ export default function AccountPage() {
     try {
       const pet = await apiFetch<Pet>("/pets", token, {
         method: "POST",
-        body: JSON.stringify({ name: newPet.name.trim(), species: newPet.species }),
+        body: JSON.stringify({
+          name: newPet.name.trim(),
+          species: newPet.species,
+        }),
       });
       router.push(`/account/pets/${pet.id}`);
     } catch (err) {
@@ -57,9 +64,7 @@ export default function AccountPage() {
   }
 
   const missing = profile
-    ? [!profile.phone && "a mobile number", !profile.address && "your home address"].filter(
-        Boolean,
-      )
+    ? [!profile.phone && "a mobile number", !profile.address && "your home address"].filter(Boolean)
     : [];
 
   return (
@@ -133,7 +138,7 @@ export default function AccountPage() {
 
         <section className="flex flex-col gap-5">
           <h2 className="font-display text-2xl font-bold">My pets</h2>
-          {pets.length === 0 ? (
+          {pets === null ? null : pets.length === 0 ? (
             <p className="rounded-2xl border border-dashed border-line bg-surface px-6 py-8 text-center text-ink-soft">
               No pets yet. Add your first one below.
             </p>
@@ -145,9 +150,12 @@ export default function AccountPage() {
                     href={`/account/pets/${pet.id}`}
                     className="flex items-center gap-4 rounded-2xl bg-surface p-5 ring-1 ring-line hover:ring-teal"
                   >
-                    <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-teal-tint text-teal">
-                      <PawIcon className="size-6" />
-                    </span>
+                    <PetPhoto
+                      photoUrl={pet.photo_url}
+                      token={token}
+                      name={pet.name}
+                      className="size-14 rounded-xl"
+                    />
                     <span className="flex min-w-0 flex-1 flex-col gap-1">
                       <span className="text-lg font-bold">{pet.name}</span>
                       <span className="text-sm text-ink-soft">
@@ -201,6 +209,46 @@ export default function AccountPage() {
             </button>
           </form>
         </section>
+
+        {places && (
+          <section className="flex flex-col gap-5 rounded-[28px] bg-surface p-6 ring-1 ring-line sm:p-8">
+            <div className="flex items-center justify-between gap-4">
+              <h2 className="font-display text-2xl font-bold">My places</h2>
+              <Link
+                href="/account/places"
+                className="font-semibold text-teal underline underline-offset-4"
+              >
+                {places.length ? "Manage" : "Add places"}
+              </Link>
+            </div>
+            <dl className="grid gap-x-8 gap-y-4 sm:grid-cols-3">
+              {PLACE_KINDS.map(({ kind, title }) => {
+                const preferred = places.find((p) => p.kind === kind && p.preferred);
+                return (
+                  <Detail key={kind} label={`Preferred ${title.toLowerCase()}`}>
+                    {preferred ? (
+                      <>
+                        <span className="font-semibold">{preferred.name}</span>
+                        {preferred.contact_name && (
+                          <span className="block text-sm text-ink-soft">
+                            {preferred.contact_name}
+                          </span>
+                        )}
+                        {preferred.phone && (
+                          <span className="block text-sm text-ink-soft">
+                            {formatPhone(preferred.phone)}
+                          </span>
+                        )}
+                      </>
+                    ) : (
+                      <span className="text-ink-soft">Not added</span>
+                    )}
+                  </Detail>
+                );
+              })}
+            </dl>
+          </section>
+        )}
       </main>
     </div>
   );

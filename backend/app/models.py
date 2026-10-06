@@ -17,6 +17,7 @@ from sqlalchemy import (
     Float,
     ForeignKey,
     Integer,
+    LargeBinary,
     String,
     Text,
     UniqueConstraint,
@@ -53,6 +54,7 @@ class PetSex(StrEnum):
 class ProviderKind(StrEnum):
     VET = "vet"
     GROOMER = "groomer"
+    BOARDING = "boarding"
     OTHER = "other"
 
 
@@ -195,8 +197,12 @@ class Pet(LocationScoped, Base):
     weight_lbs: Mapped[float | None] = mapped_column(Float)
     temperament: Mapped[str | None] = mapped_column(Text)
     medical_notes: Mapped[str | None] = mapped_column(Text)
+    # Where the website loads the photo from; changes with each upload so browsers refetch.
     photo_url: Mapped[str | None] = mapped_column(String(500))
 
+    photo: Mapped["PetPhoto | None"] = relationship(
+        back_populates="pet", cascade="all, delete-orphan", single_parent=True
+    )
     vaccinations: Mapped[list["PetVaccination"]] = relationship(
         back_populates="pet", cascade="all, delete-orphan", order_by="PetVaccination.created_at"
     )
@@ -214,6 +220,21 @@ class PetVaccination(LocationScoped, Base):
     clinic: Mapped[str | None] = mapped_column(String(160))
 
     pet: Mapped[Pet] = relationship(back_populates="vaccinations")
+
+
+class PetPhoto(LocationScoped, Base):
+    """A pet's profile picture, resized to a small JPEG and kept in the database.
+
+    Kept in its own table so listing pets never loads image bytes.
+    """
+
+    __tablename__ = "pet_photos"
+
+    pet_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("pets.id"), unique=True)
+    content_type: Mapped[str] = mapped_column(String(40))
+    data: Mapped[bytes] = mapped_column(LargeBinary)
+
+    pet: Mapped[Pet] = relationship(back_populates="photo")
 
 
 class PetDocument(LocationScoped, Base):
@@ -236,10 +257,12 @@ class Provider(LocationScoped, Base):
     lat: Mapped[float | None] = mapped_column(Float)
     lng: Mapped[float | None] = mapped_column(Float)
     phone: Mapped[str | None] = mapped_column(String(32))
+    # Set when a client typed this place in themselves; only they can edit it.
+    created_by_user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
 
 
 class ClientProvider(LocationScoped, Base):
-    """A client's saved provider, e.g. "My vet"."""
+    """A client's saved place, e.g. "My vet". One per kind can be the preferred one."""
 
     __tablename__ = "client_providers"
     __table_args__ = (UniqueConstraint("user_id", "provider_id"),)
@@ -247,6 +270,10 @@ class ClientProvider(LocationScoped, Base):
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), index=True)
     provider_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("providers.id"))
     label: Mapped[str | None] = mapped_column(String(40))
+    # The person the client deals with there, e.g. their groomer's name.
+    contact_name: Mapped[str | None] = mapped_column(String(120))
+    is_preferred: Mapped[bool] = mapped_column(Boolean, default=False)
+    provider: Mapped[Provider] = relationship()
 
 
 # --- Plans and subscriptions ----------------------------------------------

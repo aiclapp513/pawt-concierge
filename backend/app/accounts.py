@@ -116,6 +116,7 @@ class PetOut(PetIn):
     model_config = ConfigDict(from_attributes=True)
 
     id: uuid.UUID
+    photo_url: str | None = None
 
 
 VaccineStatus = Literal["current", "expiring_soon", "expired", "no_expiry"]
