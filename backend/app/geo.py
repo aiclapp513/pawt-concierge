@@ -3,7 +3,8 @@
 Uses the US Census address finder for street addresses (it knows house-number ranges, so
 it places newer homes), OpenStreetMap's Nominatim and Photon for everything else and for
 suggestions while typing, and the public OSRM server for driving routes. All are free;
-the OpenStreetMap ones ask for fair use (about one lookup a second), which suits the demo. Points are saved on the address or place, so each is looked up once.
+the OpenStreetMap ones ask for fair use (about one lookup a second), which suits the demo.
+Points are saved on the address or place, so each is looked up once.
 
 When a service can't be reached, distance falls back to a straight line times a typical
 road factor, and the estimate says it's approximate.
