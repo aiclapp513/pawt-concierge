@@ -14,7 +14,6 @@ from app.models import (
     Invoice,
     InvoiceStatus,
     Notification,
-    Plan,
     Provider,
     ProviderKind,
     Subscription,
@@ -25,27 +24,6 @@ from app.models import (
 from tests.tokens import auth_header, make_token
 
 LOCATION = uuid.UUID(settings.default_location_id)
-
-
-@pytest.fixture
-def plans(db):
-    with db() as s:
-        for code, fee, trips, waiting in [
-            ("A", 2500, 0, False),
-            ("B", 4000, 2, False),
-            ("C", 5000, None, True),
-        ]:
-            s.add(
-                Plan(
-                    location_id=LOCATION,
-                    code=code,
-                    name=f"Plan {code}",
-                    monthly_fee_cents=fee,
-                    included_trips_per_month=trips,
-                    waiting_included=waiting,
-                )
-            )
-        s.commit()
 
 
 @pytest.fixture
