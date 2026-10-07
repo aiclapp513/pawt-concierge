@@ -10,8 +10,10 @@ road factor, and the estimate says it's approximate.
 
 import math
 from dataclasses import dataclass
+from typing import Annotated
 
 import httpx
+from fastapi import Depends
 
 USER_AGENT = "PAWT-Concierge/0.1 (pet transport demo)"
 NOMINATIM_URL = "https://nominatim.openstreetmap.org/search"
@@ -36,6 +38,30 @@ class Route:
     approximate: bool
 
 
+@dataclass(frozen=True)
+class Match:
+    point: Point
+    # The address as the map knows it, e.g. "6200 Snider Road, Mason, Ohio 45040".
+    label: str
+
+
+class MapsUnavailable(Exception):
+    """The map service couldn't be reached, so an address couldn't be checked."""
+
+
+def label_of(result: dict) -> str:
+    """A short, familiar address from a Nominatim result."""
+    a = result.get("address") or {}
+    street = " ".join(p for p in (a.get("house_number"), a.get("road")) if p)
+    town = next(
+        (a[k] for k in ("city", "town", "village", "hamlet", "suburb", "county") if a.get(k)),
+        None,
+    )
+    region = " ".join(p for p in (a.get("state"), a.get("postcode")) if p)
+    parts = [p for p in (street, town, region) if p]
+    return ", ".join(parts) if parts else result.get("display_name", "")
+
+
 def straight_line_miles(a: Point, b: Point) -> float:
     """Distance over the earth's surface (haversine)."""
     radius_miles = 3958.8
@@ -49,12 +75,22 @@ def straight_line_miles(a: Point, b: Point) -> float:
 class OpenStreetMap:
     """Looks up addresses and driving routes. Swapped for a fake in tests."""
 
-    def geocode(
+    def lookup(
         self, address: str, near: Point | None = None, within_miles: float = 0
-    ) -> Point | None:
-        """The address's map point. With `near`, only matches within that many miles count,
-        so a bare "Mason" finds Mason, Ohio and not a Mason in another state."""
-        params: dict = {"q": address, "format": "json", "limit": 1, "countrycodes": "us"}
+    ) -> Match | None:
+        """Finds the address on the map, or None if it isn't there.
+
+        With `near`, only matches within that many miles count, so a bare "Mason" finds
+        Mason, Ohio and not a Mason in another state. Raises MapsUnavailable when the map
+        service can't be reached, which is different from the address not existing.
+        """
+        params: dict = {
+            "q": address,
+            "format": "json",
+            "limit": 1,
+            "countrycodes": "us",
+            "addressdetails": 1,
+        }
         if near is not None:
             d_lat = within_miles / MILES_PER_DEGREE
             d_lng = d_lat / math.cos(math.radians(near.lat))
@@ -69,14 +105,14 @@ class OpenStreetMap:
             )
             resp.raise_for_status()
             results = resp.json()
-        except (httpx.HTTPError, ValueError):
-            return None
+        except (httpx.HTTPError, ValueError) as err:
+            raise MapsUnavailable from err
         if not results:
             return None
         found = Point(lat=float(results[0]["lat"]), lng=float(results[0]["lon"]))
         if near is not None and straight_line_miles(near, found) > within_miles:
             return None  # The box's corners reach a little past the circle.
-        return found
+        return Match(point=found, label=label_of(results[0]))
 
     def route(self, stops: list[Point]) -> Route:
         """Driving distance through the stops in order."""
@@ -102,3 +138,6 @@ maps = OpenStreetMap()
 
 def get_maps() -> OpenStreetMap:
     return maps
+
+
+Maps = Annotated[OpenStreetMap, Depends(get_maps)]

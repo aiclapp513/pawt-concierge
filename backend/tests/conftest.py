@@ -7,7 +7,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
-from app import auth
+from app import auth, geo
 from app.config import settings
 from app.db import Base, get_session
 from app.main import app
@@ -37,14 +37,54 @@ def db() -> Iterator[sessionmaker[Session]]:
     engine.dispose()
 
 
+class FakeMaps(geo.OpenStreetMap):
+    """Known points, a fixed driving distance, and switches to simulate outages."""
+
+    def __init__(self):
+        self.points = {
+            "123 Main St, Mason, OH 45040": geo.Point(39.36, -84.31),
+            "100 Reading Rd, Mason, OH": geo.Point(39.33, -84.39),
+            "9 Far Away Rd, Columbus, OH 43215": geo.Point(39.96, -83.0),
+        }
+        self.route_miles = 12.4
+        self.routing_down = False
+        self.offline = False
+        self.lookups = 0
+
+    def lookup(self, address, near=None, within_miles=0):
+        self.lookups += 1
+        if self.offline:
+            raise geo.MapsUnavailable
+        found = self.points.get(address)
+        if found is None or (near and geo.straight_line_miles(near, found) > within_miles):
+            return None
+        return geo.Match(point=found, label=f"{address} (on the map)")
+
+    def route(self, stops):
+        if self.routing_down:
+            legs = zip(stops, stops[1:], strict=False)
+            miles = sum(geo.straight_line_miles(a, b) for a, b in legs) * geo.ROAD_FACTOR
+            return geo.Route(miles=round(miles, 1), approximate=True)
+        return geo.Route(miles=self.route_miles, approximate=False)
+
+
 @pytest.fixture
-def client(db: sessionmaker[Session], monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClient]:
+def maps() -> FakeMaps:
+    """Every test gets a fake map, so nothing calls OpenStreetMap."""
+    return FakeMaps()
+
+
+@pytest.fixture
+def client(
+    db: sessionmaker[Session], maps: FakeMaps, monkeypatch: pytest.MonkeyPatch
+) -> Iterator[TestClient]:
     def session_override() -> Iterator[Session]:
         with db() as s:
             yield s
 
     monkeypatch.setattr(auth, "jwks_client", lambda: FakeJWKSClient())
     app.dependency_overrides[get_session] = session_override
+    app.dependency_overrides[geo.get_maps] = lambda: maps
     yield TestClient(app)
     app.dependency_overrides.clear()
 

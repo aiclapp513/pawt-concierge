@@ -11,6 +11,7 @@ import {
   primaryButton,
   secondaryButton,
 } from "@/components/form";
+import MapCheck from "@/components/MapCheck";
 import SiteHeader from "@/components/SiteHeader";
 import { apiFetch, type Place, type PlaceInput, type PlaceKind } from "@/lib/api";
 import { formatPhone } from "@/lib/format";
@@ -147,6 +148,7 @@ export default function PlacesPage() {
                             </span>
                           )}
                           <span className="break-words text-ink-soft">{place.address}</span>
+                          <MapCheck status={place.map_status} found={place.found_address} place />
                           {place.phone && (
                             <a
                               href={`tel:${place.phone}`}

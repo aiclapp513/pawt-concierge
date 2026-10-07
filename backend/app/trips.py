@@ -8,18 +8,19 @@ later, so the estimate only says how they'll be charged.
 
 import uuid
 from datetime import UTC, date, datetime
-from typing import Annotated, Literal
+from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, HTTPException, status
 from pydantic import BaseModel, Field, field_validator, model_validator
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import pricing
+from app import locate, pricing
 from app.accounts import DB, Me, home_address, own_pet
 from app.auth import CurrentUser
 from app.billing import current_subscription, roll_period, trips_in_period
-from app.geo import OpenStreetMap, Point, get_maps, straight_line_miles
+from app.geo import Maps, OpenStreetMap
+from app.locate import base_of
 from app.models import (
     Address,
     BookingMode,
@@ -37,15 +38,12 @@ from app.places import own_place
 
 router = APIRouter(tags=["trips"])
 
-Maps = Annotated[OpenStreetMap, Depends(get_maps)]
 Stage = Literal["in_progress", "upcoming", "past"]
 
 IN_PROGRESS = {TripStatus.PICKED_UP, TripStatus.AT_APPOINTMENT, TripStatus.RETURNING}
 PAST = {TripStatus.DELIVERED, TripStatus.CANCELLED}
 # Before pickup, a client can still cancel on their own.
 CANCELLABLE = {TripStatus.REQUESTED, TripStatus.APPOINTMENT_CONFIRMED, TripStatus.SCHEDULED}
-# How far past the service area a client's vet or groomer can be, as a multiple of its radius.
-PLACE_REACH = 2
 
 
 def stage_of(trip_status: TripStatus) -> Stage:
@@ -84,34 +82,6 @@ class EstimateOut(BaseModel):
     outside_service_area: bool
 
 
-def full_address(a: Address) -> str:
-    return f"{a.line1}, {a.city}, {a.state} {a.zip}"
-
-
-def point_of(
-    obj: Address | Provider,
-    text: str,
-    maps: OpenStreetMap,
-    near: Point | None = None,
-    within_miles: float = 0,
-) -> Point | None:
-    """The saved map point, looking it up the first time.
-
-    With `near`, a point farther than `within_miles` is a wrong match (a bare "Mason" once
-    found a Mason in another state), so it's dropped and looked up again nearby.
-    """
-    if obj.lat is not None and obj.lng is not None:
-        saved = Point(obj.lat, obj.lng)
-        if near is None or straight_line_miles(near, saved) <= within_miles:
-            return saved
-        obj.lat = obj.lng = None
-    found = maps.geocode(text, near=near, within_miles=within_miles)
-    if found is None:
-        return None
-    obj.lat, obj.lng = found.lat, found.lng
-    return found
-
-
 def plan_pricing(plan: Plan) -> pricing.PlanPricing:
     return pricing.PlanPricing(
         per_mile_cents=plan.per_mile_cents,
@@ -137,15 +107,10 @@ def estimate(
     plan = session.get(Plan, sub.plan_id)
     location = session.get(Location, me.location_id)
 
-    base = Point(location.base_lat, location.base_lng)
-    home_point = point_of(home, full_address(home), maps)
-    # Vets, groomers and boarding places are searched for near PAWT's base only.
-    reach = location.service_radius_miles * PLACE_REACH
-    place_point = point_of(provider, provider.address, maps, near=base, within_miles=reach)
-    outside = False
-    if home_point is not None:
-        outside = straight_line_miles(base, home_point) > location.service_radius_miles
-        home.in_service_area = not outside
+    base = base_of(location)
+    home_point = locate.home_point(home, location, maps)
+    place_point = locate.place_point(provider, location, maps)
+    outside = home.in_service_area is False
 
     route = None
     if home_point is not None and place_point is not None:

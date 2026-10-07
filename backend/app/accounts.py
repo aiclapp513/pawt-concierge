@@ -10,9 +10,11 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app import locate
 from app.auth import CurrentUser, current_user
 from app.db import get_session
-from app.models import Address, Pet, PetSex, PetVaccination, Role
+from app.geo import Maps
+from app.models import Address, Location, Pet, PetSex, PetVaccination, Role
 
 router = APIRouter(tags=["account"])
 
@@ -53,6 +55,11 @@ class AddressIn(BaseModel):
 
 class AddressOut(AddressIn):
     model_config = ConfigDict(from_attributes=True)
+
+    # "found" or "not_found" on the map; None if the map couldn't be reached.
+    map_status: Literal["found", "not_found"] | None = None
+    found_address: str | None = None
+    in_service_area: bool | None = None
 
 
 class ProfileOut(BaseModel):
@@ -205,16 +212,16 @@ def update_me(body: ProfileUpdate, me: Me, session: DB) -> ProfileOut:
 
 
 @router.put("/me/address", response_model=ProfileOut)
-def set_address(body: AddressIn, me: Me, session: DB) -> ProfileOut:
-    """Set the client's home address, where pickups and drop-offs happen."""
+def set_address(body: AddressIn, me: Me, session: DB, maps: Maps) -> ProfileOut:
+    """Set the client's home address, where pickups and drop-offs happen, and check it on
+    the map so the client can see it was found."""
     address = home_address(me, session)
     if address is None:
         address = Address(user_id=me.user.id, location_id=me.location_id, label="Home")
         session.add(address)
     for field, value in body.model_dump().items():
         setattr(address, field, value)
-    # The address changed, so any earlier map lookup no longer applies.
-    address.lat = address.lng = address.in_service_area = None
+    locate.check_home(address, session.get(Location, me.location_id), maps)
     session.commit()
     return profile_of(me, session)
 

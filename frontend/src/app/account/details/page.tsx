@@ -11,8 +11,9 @@ import {
   inputClass,
   primaryButton,
 } from "@/components/form";
+import MapCheck from "@/components/MapCheck";
 import SiteHeader from "@/components/SiteHeader";
-import { apiFetch, type Profile } from "@/lib/api";
+import { apiFetch, type Address, type Profile } from "@/lib/api";
 import { formatPhone } from "@/lib/format";
 import { useAccessToken } from "@/lib/useAccessToken";
 
@@ -37,9 +38,11 @@ export default function DetailsPage() {
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [address, setAddress] = useState<Address | null>(null);
 
   function fill(p: Profile) {
     setLoginEmail(p.email ?? "");
+    setAddress(p.address);
     setForm({
       full_name: p.full_name,
       phone: formatPhone(p.phone),
@@ -227,6 +230,15 @@ export default function DetailsPage() {
                 className={inputClass}
               />
             </Field>
+            {address && (
+              <div className="sm:col-span-6">
+                <MapCheck
+                  status={address.map_status}
+                  found={address.found_address}
+                  outsideArea={address.in_service_area === false}
+                />
+              </div>
+            )}
           </section>
 
           <ErrorBanner message={error} />

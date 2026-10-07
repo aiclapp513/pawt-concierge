@@ -69,13 +69,13 @@ Clients sign up and log in with [Supabase Auth](https://supabase.com/docs/guides
 | Endpoint | What it does |
 |---|---|
 | `GET /me`, `PATCH /me` | Read or update your name, two mobiles and second email |
-| `PUT /me/address` | Set your home address (where pickups happen) |
+| `PUT /me/address` | Set your home address (where pickups happen); it is checked on the map and the address found is returned |
 | `GET /pets`, `POST /pets` | List or add your pets |
 | `GET /pets/{id}`, `PATCH /pets/{id}`, `DELETE /pets/{id}` | Read, edit or remove one of your pets |
 | `GET /pets/{id}/vaccinations`, `POST …` | List or add a pet's vaccination records |
 | `PATCH /pets/{id}/vaccinations/{vid}`, `DELETE …` | Edit or remove a vaccination record |
 | `PUT /pets/{id}/photo`, `GET …`, `DELETE …` | Upload (shrunk to a small JPEG), view or remove a pet's photo |
-| `GET /places`, `POST /places` | List or add your vet, groomer and boarding places |
+| `GET /places`, `POST /places` | List or add your vet, groomer and boarding places; each is checked on the map near PAWT |
 | `PATCH /places/{id}`, `DELETE /places/{id}` | Edit, make preferred, or remove a saved place |
 | `GET /documents`, `POST /pets/{id}/documents` | List all your pets' documents, or upload one (PDF or photo, up to 10 MB) |
 | `GET /pets/{id}/documents/{doc}/file`, `DELETE …` | View or remove an uploaded document |

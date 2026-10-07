@@ -181,6 +181,10 @@ class Address(LocationScoped, Base):
     zip: Mapped[str] = mapped_column(String(10))
     lat: Mapped[float | None] = mapped_column(Float)
     lng: Mapped[float | None] = mapped_column(Float)
+    # The map check when saved: "found" or "not_found"; empty if the map couldn't be reached.
+    map_status: Mapped[str | None] = mapped_column(String(16))
+    # The address the map found, so the client can see it's the right place.
+    found_address: Mapped[str | None] = mapped_column(String(255))
     in_service_area: Mapped[bool | None] = mapped_column(Boolean)
 
 
@@ -270,6 +274,8 @@ class Provider(LocationScoped, Base):
     address: Mapped[str] = mapped_column(String(255))
     lat: Mapped[float | None] = mapped_column(Float)
     lng: Mapped[float | None] = mapped_column(Float)
+    map_status: Mapped[str | None] = mapped_column(String(16))
+    found_address: Mapped[str | None] = mapped_column(String(255))
     phone: Mapped[str | None] = mapped_column(String(32))
     # Set when a client typed this place in themselves; only they can edit it.
     created_by_user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))

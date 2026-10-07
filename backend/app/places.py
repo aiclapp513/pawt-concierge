@@ -13,9 +13,11 @@ from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
+from app import locate
 from app.accounts import DB, Me, us_mobile
 from app.auth import CurrentUser
-from app.models import ClientProvider, Provider, ProviderKind, Trip
+from app.geo import Maps
+from app.models import ClientProvider, Location, Provider, ProviderKind, Trip
 
 router = APIRouter(tags=["places"])
 
@@ -73,6 +75,9 @@ class PlaceOut(BaseModel):
     address: str
     phone: str | None
     preferred: bool
+    # "found" or "not_found" near PAWT on the map; None if the map couldn't be reached.
+    map_status: Literal["found", "not_found"] | None
+    found_address: str | None
 
     @classmethod
     def of(cls, link: ClientProvider) -> "PlaceOut":
@@ -85,6 +90,8 @@ class PlaceOut(BaseModel):
             address=p.address,
             phone=p.phone,
             preferred=link.is_preferred,
+            map_status=p.map_status,
+            found_address=p.found_address,
         )
 
 
@@ -147,7 +154,7 @@ def list_places(me: Me, session: DB) -> list[PlaceOut]:
 
 
 @router.post("/places", response_model=PlaceOut, status_code=status.HTTP_201_CREATED)
-def add_place(body: PlaceIn, me: Me, session: DB) -> PlaceOut:
+def add_place(body: PlaceIn, me: Me, session: DB, maps: Maps) -> PlaceOut:
     kind = ProviderKind(body.kind)
     first_of_kind = not links_of_kind(kind, me, session)
     provider = Provider(
@@ -158,6 +165,7 @@ def add_place(body: PlaceIn, me: Me, session: DB) -> PlaceOut:
         phone=body.phone,
         created_by_user_id=me.user.id,
     )
+    locate.check_place(provider, session.get(Location, me.location_id), maps)
     link = ClientProvider(
         location_id=me.location_id,
         user_id=me.user.id,
@@ -174,7 +182,9 @@ def add_place(body: PlaceIn, me: Me, session: DB) -> PlaceOut:
 
 
 @router.patch("/places/{place_id}", response_model=PlaceOut)
-def update_place(place_id: uuid.UUID, body: PlaceUpdate, me: Me, session: DB) -> PlaceOut:
+def update_place(
+    place_id: uuid.UUID, body: PlaceUpdate, me: Me, session: DB, maps: Maps
+) -> PlaceOut:
     link = own_place(place_id, me, session)
     changes = body.model_dump(exclude_unset=True)
     provider_fields = {k: changes[k] for k in ("kind", "name", "address", "phone") if k in changes}
@@ -195,7 +205,7 @@ def update_place(place_id: uuid.UUID, body: PlaceUpdate, me: Me, session: DB) ->
         for field, value in provider_fields.items():
             setattr(provider, field, ProviderKind(value) if field == "kind" else value)
         if "address" in provider_fields:
-            provider.lat = provider.lng = None  # Look the new address up on the map again.
+            locate.check_place(provider, session.get(Location, me.location_id), maps)
         if "kind" in provider_fields:
             link.is_preferred = False
     if "contact_name" in changes:
