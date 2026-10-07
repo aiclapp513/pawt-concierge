@@ -32,6 +32,19 @@ export default function MapCheck({
       </div>
     );
   }
+  if (status === "street") {
+    return (
+      <div role="status" className="flex flex-col gap-1 rounded-xl bg-teal-tint px-4 py-3 text-sm">
+        <span className="font-semibold text-teal">
+          <span aria-hidden="true">✓ </span>Found the street on the map: {found}
+        </span>
+        <span className="text-ink">
+          The house number isn&apos;t on the map yet, which is common for newer homes. We measure
+          trips from the street, which is close enough for pricing.
+        </span>
+      </div>
+    );
+  }
   if (status === "not_found") {
     return (
       <p role="status" className="rounded-xl bg-accent/20 px-4 py-3 text-sm">

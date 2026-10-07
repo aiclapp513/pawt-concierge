@@ -181,7 +181,8 @@ class Address(LocationScoped, Base):
     zip: Mapped[str] = mapped_column(String(10))
     lat: Mapped[float | None] = mapped_column(Float)
     lng: Mapped[float | None] = mapped_column(Float)
-    # The map check when saved: "found" or "not_found"; empty if the map couldn't be reached.
+    # The map check when saved: "found", "street" (street but not the house number) or
+    # "not_found"; empty if the map couldn't be reached.
     map_status: Mapped[str | None] = mapped_column(String(16))
     # The address the map found, so the client can see it's the right place.
     found_address: Mapped[str | None] = mapped_column(String(255))

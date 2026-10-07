@@ -104,8 +104,11 @@ export async function apiBlobUrl(path: string, token: string): Promise<string> {
   return URL.createObjectURL(await res.blob());
 }
 
-/** Whether an address was found on the map when saved; null if the map couldn't be reached. */
-export type MapStatus = "found" | "not_found" | null;
+/**
+ * Whether an address was found on the map when saved: "street" means the street was found
+ * but not the house number. Null if the map couldn't be reached.
+ */
+export type MapStatus = "found" | "street" | "not_found" | null;
 
 export type Address = {
   line1: string;
@@ -116,6 +119,18 @@ export type Address = {
   map_status: MapStatus;
   found_address: string | null;
   in_service_area: boolean | null;
+};
+
+/** An address suggested while typing, split into the fields our forms use. */
+export type AddressSuggestion = {
+  /** Google suggestions: the street, city, state and ZIP come from /addresses/details. */
+  place_id: string | null;
+  name: string | null;
+  line1: string;
+  city: string;
+  state: string;
+  zip: string;
+  address: string;
 };
 
 export type Profile = {

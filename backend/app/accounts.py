@@ -57,7 +57,7 @@ class AddressOut(AddressIn):
     model_config = ConfigDict(from_attributes=True)
 
     # "found" or "not_found" on the map; None if the map couldn't be reached.
-    map_status: Literal["found", "not_found"] | None = None
+    map_status: Literal["found", "street", "not_found"] | None = None
     found_address: str | None = None
     in_service_area: bool | None = None
 

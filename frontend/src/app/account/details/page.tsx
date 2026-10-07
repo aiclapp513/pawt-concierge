@@ -11,6 +11,7 @@ import {
   inputClass,
   primaryButton,
 } from "@/components/form";
+import AddressSuggest from "@/components/AddressSuggest";
 import MapCheck from "@/components/MapCheck";
 import SiteHeader from "@/components/SiteHeader";
 import { apiFetch, type Address, type Profile } from "@/lib/api";
@@ -173,13 +174,23 @@ export default function DetailsPage() {
               <p className="text-ink-soft">Where we pick up and drop off your pet.</p>
             </div>
             <Field id="line1" label="Street address" className="sm:col-span-4">
-              <input
+              <AddressSuggest
                 id="line1"
+                kind="home"
+                token={token}
                 required
                 maxLength={255}
-                autoComplete="address-line1"
+                autoComplete="off"
+                placeholder="Start typing your address"
                 value={form.line1}
-                onChange={set("line1")}
+                onChange={(line1) => {
+                  setForm({ ...form, line1 });
+                  setSaved(false);
+                }}
+                onPick={(s) => {
+                  setForm({ ...form, line1: s.line1, city: s.city, state: s.state, zip: s.zip });
+                  setSaved(false);
+                }}
                 className={inputClass}
               />
             </Field>

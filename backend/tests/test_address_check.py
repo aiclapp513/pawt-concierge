@@ -22,6 +22,16 @@ def test_home_address_found_on_the_map(client, headers):
     assert client.get("/me", headers=headers).json()["address"]["map_status"] == "found"
 
 
+def test_home_whose_house_number_isnt_on_the_map(client, headers, maps, plans):
+    maps.street_only.add("123 Main St, Mason, OH 45040")
+    address = client.put("/me/address", headers=headers, json=HOME).json()["address"]
+    assert address["map_status"] == "street"  # Street found; trips still get priced.
+    client.put("/me/subscription", headers=headers, json={"plan_code": "A"})
+    place = client.post("/places", headers=headers, json=VET).json()
+    est = client.post("/trips/estimate", headers=headers, json={"place_id": place["id"]})
+    assert est.json()["route_miles"] == 12.4
+
+
 def test_home_address_not_on_the_map(client, headers):
     body = {**HOME, "line1": "999 Nowhere Ln"}
     address = client.put("/me/address", headers=headers, json=body).json()["address"]

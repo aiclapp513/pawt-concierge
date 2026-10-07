@@ -11,6 +11,7 @@ import {
   primaryButton,
   secondaryButton,
 } from "@/components/form";
+import AddressSuggest from "@/components/AddressSuggest";
 import MapCheck from "@/components/MapCheck";
 import SiteHeader from "@/components/SiteHeader";
 import { apiFetch, type Place, type PlaceInput, type PlaceKind } from "@/lib/api";
@@ -294,13 +295,23 @@ function PlaceForm({
         </Field>
       )}
       <Field id={`${prefix}-address`} label="Address" className="sm:col-span-2">
-        <input
+        <AddressSuggest
           id={`${prefix}-address`}
+          kind="place"
+          token={token}
           required
           maxLength={255}
-          placeholder="Street, city, state ZIP"
+          autoComplete="off"
+          placeholder="Type the name or street address"
           value={form.address}
-          onChange={set("address")}
+          onChange={(address) => setForm({ ...form, address })}
+          onPick={(s) =>
+            setForm({
+              ...form,
+              address: s.address,
+              name: form.name.trim() ? form.name : (s.name ?? ""),
+            })
+          }
           className={inputClass}
         />
       </Field>

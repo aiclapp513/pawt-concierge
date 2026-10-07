@@ -76,7 +76,7 @@ class PlaceOut(BaseModel):
     phone: str | None
     preferred: bool
     # "found" or "not_found" near PAWT on the map; None if the map couldn't be reached.
-    map_status: Literal["found", "not_found"] | None
+    map_status: Literal["found", "street", "not_found"] | None
     found_address: str | None
 
     @classmethod
