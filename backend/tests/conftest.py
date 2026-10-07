@@ -52,7 +52,10 @@ class FakeMaps(geo.OpenStreetMap):
                 "Mason Animal Hospital", "100 Reading Rd", "Mason", "OH", "45040", 39.33, -84.39
             ),
             geo.Suggestion(None, "100 Main St", "Mason", "TX", "76856", 30.75, -99.23),
+            geo.Suggestion(None, "Reflections Way", "Mason", "OH", "45040", 39.35, -84.33),
         ]
+        # Addresses whose street is on the map but not the house number.
+        self.street_only: set[str] = set()
         self.route_miles = 12.4
         self.routing_down = False
         self.offline = False
@@ -65,13 +68,19 @@ class FakeMaps(geo.OpenStreetMap):
         found = self.points.get(address)
         if found is None or (near and geo.straight_line_miles(near, found) > within_miles):
             return None
-        return geo.Match(point=found, label=f"{address} (on the map)")
+        exact = address not in self.street_only
+        return geo.Match(point=found, label=f"{address} (on the map)", exact=exact)
 
     def suggest(self, text, near, within_miles=None, limit=5):
         self.lookups += 1
         if self.offline:
             raise geo.MapsUnavailable
-        found = [s for s in self.suggestions if text.lower() in f"{s.name} {s.address}".lower()]
+        words = text.lower().split()
+        if geo.house_number(text) and len(words) > 1:
+            words = words[1:]  # Like Photon, still match a street whose number isn't known.
+        found = [
+            s for s in self.suggestions if all(w in f"{s.name} {s.address}".lower() for w in words)
+        ]
         if within_miles is not None:
             found = [
                 s

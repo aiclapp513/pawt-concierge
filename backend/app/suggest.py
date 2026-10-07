@@ -6,7 +6,7 @@ from fastapi import APIRouter, Query
 from pydantic import BaseModel
 
 from app.accounts import DB, Me
-from app.geo import Maps, MapsUnavailable, Suggestion
+from app.geo import Maps, MapsUnavailable, Suggestion, house_number
 from app.locate import PLACE_REACH, base_of
 from app.models import Location
 
@@ -50,9 +50,15 @@ def suggest_addresses(
         if len(_cache) >= CACHE_SIZE:
             _cache.pop(next(iter(_cache)))
         _cache[key] = found
-    return [
-        SuggestionOut(
-            name=s.name, line1=s.line1, city=s.city, state=s.state, zip=s.zip, address=s.address
-        )
-        for s in _cache[key]
-    ]
+    return [out_of(s, house_number(text)) for s in _cache[key]]
+
+
+def out_of(s: Suggestion, typed_number: str | None) -> SuggestionOut:
+    line1 = s.line1
+    # The map often has the street but not a newer home's number: keep the one typed.
+    if typed_number and not line1[:1].isdigit():
+        line1 = f"{typed_number} {line1}"
+    address = f"{line1}, {s.city}, {s.state} {s.zip}".strip()
+    return SuggestionOut(
+        name=s.name, line1=line1, city=s.city, state=s.state, zip=s.zip, address=address
+    )

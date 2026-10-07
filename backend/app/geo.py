@@ -9,6 +9,7 @@ road factor, and the estimate says it's approximate.
 """
 
 import math
+import re
 from dataclasses import dataclass
 from typing import Annotated
 
@@ -45,6 +46,8 @@ class Match:
     point: Point
     # The address as the map knows it, e.g. "6200 Snider Road, Mason, Ohio 45040".
     label: str
+    # False when only the street was found, not the house number typed.
+    exact: bool = True
 
 
 class MapsUnavailable(Exception):
@@ -124,6 +127,18 @@ def suggestion_of(feature: dict) -> Suggestion | None:
     )
 
 
+def house_number(text: str) -> str | None:
+    """The house number at the start of an address, like "5806" or "12B"."""
+    m = re.match(r"\s*(\d+[A-Za-z]?)\b", text)
+    return m.group(1) if m else None
+
+
+def same_street(typed: str, line1: str) -> bool:
+    """Whether a found street plausibly is the one typed: its first real word appears."""
+    words = [w for w in re.findall(r"[a-z]+", line1.lower()) if len(w) > 2]
+    return bool(words) and words[0] in typed.lower()
+
+
 def straight_line_miles(a: Point, b: Point) -> float:
     """Distance over the earth's surface (haversine)."""
     radius_miles = 3958.8
@@ -142,9 +157,11 @@ class OpenStreetMap:
     ) -> Match | None:
         """Finds the address on the map, or None if it isn't there.
 
-        With `near`, only matches within that many miles count, so a bare "Mason" finds
-        Mason, Ohio and not a Mason in another state. Raises MapsUnavailable when the map
-        service can't be reached, which is different from the address not existing.
+        Tries Nominatim first, then Photon, which is more forgiving about a ZIP code or
+        town name that differs from OpenStreetMap's. With `near`, only matches within
+        that many miles count, so a bare "Mason" finds Mason, Ohio and not a Mason in
+        another state. Raises MapsUnavailable when the map service can't be reached,
+        which is different from the address not existing.
         """
         params: dict = {
             "q": address,
@@ -169,15 +186,32 @@ class OpenStreetMap:
             results = resp.json()
         except (httpx.HTTPError, ValueError) as err:
             raise MapsUnavailable from err
-        if not results:
-            return None
-        found = Point(lat=float(results[0]["lat"]), lng=float(results[0]["lon"]))
+        if results:
+            found = Point(lat=float(results[0]["lat"]), lng=float(results[0]["lon"]))
+            has_number = bool((results[0].get("address") or {}).get("house_number"))
+            label = label_of(results[0])
+        else:
+            hit = next(
+                (
+                    s
+                    for s in self.suggest(address, near, within_miles if near else None)
+                    if same_street(address, s.line1)
+                ),
+                None,
+            )
+            if hit is None:
+                return None
+            found = Point(hit.lat, hit.lng)
+            has_number = hit.line1[:1].isdigit()
+            label = hit.address
         if near is not None and straight_line_miles(near, found) > within_miles:
             return None  # The box's corners reach a little past the circle.
-        return Match(point=found, label=label_of(results[0]))
+        # A new house is often missing from the map while its street is there.
+        exact = has_number or house_number(address) is None
+        return Match(point=found, label=label, exact=exact)
 
     def suggest(
-        self, text: str, near: Point, within_miles: float | None = None, limit: int = 5
+        self, text: str, near: Point | None, within_miles: float | None = None, limit: int = 5
     ) -> list[Suggestion]:
         """Addresses and businesses that match what the client has typed so far.
 
@@ -185,8 +219,9 @@ class OpenStreetMap:
         Raises MapsUnavailable when the service can't be reached.
         """
         params: dict = {"q": text, "limit": limit * 2, "lang": "en"}
-        params.update(lat=f"{near.lat:.4f}", lon=f"{near.lng:.4f}")
-        if within_miles is not None:
+        if near is not None:
+            params.update(lat=f"{near.lat:.4f}", lon=f"{near.lng:.4f}")
+        if near is not None and within_miles is not None:
             d_lat = within_miles / MILES_PER_DEGREE
             d_lng = d_lat / math.cos(math.radians(near.lat))
             box = (near.lng - d_lng, near.lat - d_lat, near.lng + d_lng, near.lat + d_lat)
@@ -204,8 +239,10 @@ class OpenStreetMap:
             s = suggestion_of(feature)
             if s is None or s in found:
                 continue
-            if within_miles is not None and (
-                straight_line_miles(near, Point(s.lat, s.lng)) > within_miles
+            if (
+                near is not None
+                and within_miles is not None
+                and (straight_line_miles(near, Point(s.lat, s.lng)) > within_miles)
             ):
                 continue
             found.append(s)

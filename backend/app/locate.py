@@ -9,6 +9,8 @@ from app.geo import MapsUnavailable, OpenStreetMap, Point, straight_line_miles
 from app.models import Address, Location, Provider
 
 FOUND = "found"
+# The street was found but not the house number, which is common for newer homes.
+STREET = "street"
 NOT_FOUND = "not_found"
 # How far past the service area a client's vet or groomer can be, as a multiple of its radius.
 PLACE_REACH = 2
@@ -41,7 +43,7 @@ def check(
     else:
         obj.lat, obj.lng = match.point.lat, match.point.lng
         obj.found_address = match.label
-        obj.map_status = FOUND
+        obj.map_status = FOUND if match.exact else STREET
 
 
 def check_home(address: Address, location: Location, maps: OpenStreetMap) -> None:

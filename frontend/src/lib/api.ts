@@ -104,8 +104,11 @@ export async function apiBlobUrl(path: string, token: string): Promise<string> {
   return URL.createObjectURL(await res.blob());
 }
 
-/** Whether an address was found on the map when saved; null if the map couldn't be reached. */
-export type MapStatus = "found" | "not_found" | null;
+/**
+ * Whether an address was found on the map when saved: "street" means the street was found
+ * but not the house number. Null if the map couldn't be reached.
+ */
+export type MapStatus = "found" | "street" | "not_found" | null;
 
 export type Address = {
   line1: string;

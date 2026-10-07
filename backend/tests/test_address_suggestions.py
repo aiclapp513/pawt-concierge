@@ -34,11 +34,19 @@ def test_home_suggestions_fill_the_address_fields(client, headers):
     }
 
 
+def test_typed_house_number_is_kept_when_the_map_only_knows_the_street(client, headers):
+    [hit] = ask(client, headers, "5806 Reflections")
+    assert hit["line1"] == "5806 Reflections Way"
+    assert hit["address"] == "5806 Reflections Way, Mason, OH 45040"
+    [hit] = ask(client, headers, "6200 Snider")
+    assert hit["line1"] == "6200 Snider Rd"  # The map's own number isn't doubled.
+
+
 def test_place_suggestions_find_businesses_nearby_only(client, headers):
     hits = ask(client, headers, "Mason", kind="place")
     assert "Mason Animal Hospital" in [h["name"] for h in hits]
     assert all(h["state"] == "OH" for h in hits)  # Not Mason, Texas.
-    assert len(ask(client, headers, "Mason")) == 3  # Homes can be anywhere.
+    assert any(h["state"] == "TX" for h in ask(client, headers, "Mason"))  # Homes: anywhere.
 
 
 def test_short_text_gets_no_suggestions(client, headers, maps):
@@ -128,3 +136,60 @@ def test_photon_offline(monkeypatch):
     monkeypatch.setattr(geo.httpx, "get", offline)
     with pytest.raises(geo.MapsUnavailable):
         geo.OpenStreetMap().suggest("mason", near=geo.Point(39.36, -84.31))
+
+
+def nominatim_then_photon(monkeypatch, nominatim, photon):
+    def search(url, params, **kwargs):
+        if url == geo.NOMINATIM_URL:
+            return FakeResponse(nominatim)
+        return FakeResponse({"features": photon})
+
+    monkeypatch.setattr(geo.httpx, "get", search)
+
+
+STREET = feature(
+    -84.33,
+    39.35,
+    osm_key="highway",
+    osm_value="residential",
+    name="Reflections Way",
+    city="Mason",
+    state="Ohio",
+    postcode="45040",
+)
+
+
+def test_lookup_finds_the_street_when_the_house_number_is_missing(monkeypatch):
+    nominatim_then_photon(monkeypatch, [], [STREET])
+    match = geo.OpenStreetMap().lookup("5806 Reflections Way, Mason, OH 45040")
+    assert match.label == "Reflections Way, Mason, OH 45040"
+    assert match.exact is False
+    assert match.point == geo.Point(39.35, -84.33)
+
+
+def test_lookup_ignores_a_different_street(monkeypatch):
+    nominatim_then_photon(monkeypatch, [], [HOUSE])  # Snider Road, not what was typed.
+    assert geo.OpenStreetMap().lookup("5806 Reflections Way, Mason, OH 45040") is None
+
+
+def test_lookup_exact_when_the_house_number_is_found(monkeypatch):
+    nominatim_then_photon(
+        monkeypatch,
+        [
+            {
+                "lat": "39.375",
+                "lon": "-84.268",
+                "address": {
+                    "house_number": "6200",
+                    "road": "Snider Road",
+                    "city": "Mason",
+                    "state": "Ohio",
+                    "postcode": "45040",
+                },
+            }
+        ],
+        [],
+    )
+    match = geo.OpenStreetMap().lookup("6200 Snider Rd, Mason, OH 45040")
+    assert match.exact is True
+    assert match.label == "6200 Snider Road, Mason, Ohio 45040"
