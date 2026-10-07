@@ -194,6 +194,8 @@ def update_place(place_id: uuid.UUID, body: PlaceUpdate, me: Me, session: DB) ->
             link.provider = provider
         for field, value in provider_fields.items():
             setattr(provider, field, ProviderKind(value) if field == "kind" else value)
+        if "address" in provider_fields:
+            provider.lat = provider.lng = None  # Look the new address up on the map again.
         if "kind" in provider_fields:
             link.is_preferred = False
     if "contact_name" in changes:

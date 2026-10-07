@@ -18,6 +18,7 @@ NOMINATIM_URL = "https://nominatim.openstreetmap.org/search"
 OSRM_URL = "https://router.project-osrm.org/route/v1/driving/"
 TIMEOUT = 8.0
 METERS_PER_MILE = 1609.344
+MILES_PER_DEGREE = 69.0  # Of latitude, near enough.
 # Roads are rarely straight: a straight-line distance times this is a fair guess.
 ROAD_FACTOR = 1.3
 
@@ -48,11 +49,21 @@ def straight_line_miles(a: Point, b: Point) -> float:
 class OpenStreetMap:
     """Looks up addresses and driving routes. Swapped for a fake in tests."""
 
-    def geocode(self, address: str) -> Point | None:
+    def geocode(
+        self, address: str, near: Point | None = None, within_miles: float = 0
+    ) -> Point | None:
+        """The address's map point. With `near`, only matches within that many miles count,
+        so a bare "Mason" finds Mason, Ohio and not a Mason in another state."""
+        params: dict = {"q": address, "format": "json", "limit": 1, "countrycodes": "us"}
+        if near is not None:
+            d_lat = within_miles / MILES_PER_DEGREE
+            d_lng = d_lat / math.cos(math.radians(near.lat))
+            box = (near.lng - d_lng, near.lat + d_lat, near.lng + d_lng, near.lat - d_lat)
+            params.update(viewbox=",".join(f"{v:.4f}" for v in box), bounded=1)
         try:
             resp = httpx.get(
                 NOMINATIM_URL,
-                params={"q": address, "format": "json", "limit": 1, "countrycodes": "us"},
+                params=params,
                 headers={"User-Agent": USER_AGENT},
                 timeout=TIMEOUT,
             )
@@ -62,7 +73,10 @@ class OpenStreetMap:
             return None
         if not results:
             return None
-        return Point(lat=float(results[0]["lat"]), lng=float(results[0]["lon"]))
+        found = Point(lat=float(results[0]["lat"]), lng=float(results[0]["lon"]))
+        if near is not None and straight_line_miles(near, found) > within_miles:
+            return None  # The box's corners reach a little past the circle.
+        return found
 
     def route(self, stops: list[Point]) -> Route:
         """Driving distance through the stops in order."""

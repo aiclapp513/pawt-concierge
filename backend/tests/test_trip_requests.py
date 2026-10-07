@@ -27,9 +27,12 @@ class FakeMaps(geo.OpenStreetMap):
         self.routing_down = False
         self.lookups = 0
 
-    def geocode(self, address):
+    def geocode(self, address, near=None, within_miles=0):
         self.lookups += 1
-        return self.points.get(address)
+        found = self.points.get(address)
+        if found and near and geo.straight_line_miles(near, found) > within_miles:
+            return None
+        return found
 
     def route(self, stops):
         if self.routing_down:
@@ -139,6 +142,43 @@ def test_estimate_when_an_address_cant_be_found(client, headers, ready):
     est = client.post("/trips/estimate", headers=headers, json={"place_id": odd["id"]}).json()
     assert est["route_miles"] is None
     assert est["trip_cents"] is None  # PAWT confirms the price instead.
+
+
+def test_places_are_only_found_near_pawt(client, headers, ready, maps):
+    # "Mason" alone used to match a Mason in another state, about 1,200 miles away.
+    maps.points["Mason"] = geo.Point(30.75, -99.23)  # Mason, Texas.
+    far = client.post(
+        "/places", headers=headers, json={**VET, "name": "Mason Vet", "address": "Mason"}
+    ).json()
+    est = client.post("/trips/estimate", headers=headers, json={"place_id": far["id"]}).json()
+    assert est["route_miles"] is None
+    assert est["trip_cents"] is None
+
+
+def test_a_wrong_saved_point_is_looked_up_again(client, headers, ready, maps, db):
+    from app.models import Provider
+
+    with db() as s:
+        vet = s.scalars(select(Provider)).one()
+        vet.lat, vet.lng = 30.75, -99.23  # Saved before places were limited to nearby.
+        s.commit()
+    est = client.post(
+        "/trips/estimate", headers=headers, json={"place_id": ready["place_id"]}
+    ).json()
+    assert est["route_miles"] == 12.4
+    with db() as s:
+        assert s.scalars(select(Provider)).one().lat == 39.33
+
+
+def test_changing_a_place_address_looks_it_up_again(client, headers, ready, maps):
+    client.post("/trips/estimate", headers=headers, json={"place_id": ready["place_id"]})
+    maps.points["200 Main St, Mason, OH"] = geo.Point(39.35, -84.30)
+    client.patch(
+        f"/places/{ready['place_id']}", headers=headers, json={"address": "200 Main St, Mason, OH"}
+    )
+    before = maps.lookups
+    client.post("/trips/estimate", headers=headers, json={"place_id": ready["place_id"]})
+    assert maps.lookups == before + 1
 
 
 def test_home_outside_service_area_is_flagged(client, headers, ready, maps):
@@ -287,3 +327,30 @@ def test_openstreetmap_falls_back_when_offline(monkeypatch):
     route = osm.route([geo.Point(39.36, -84.31), geo.Point(39.33, -84.39)])
     assert route.approximate is True
     assert 4 < route.miles < 7  # About 4.7 straight-line miles x 1.3.
+
+
+class FakeResponse:
+    def __init__(self, results):
+        self.results = results
+
+    def raise_for_status(self):
+        pass
+
+    def json(self):
+        return self.results
+
+
+def test_openstreetmap_searches_near_the_base(monkeypatch):
+    calls = []
+
+    def search(url, params, **kwargs):
+        calls.append(params)
+        return FakeResponse([{"lat": "30.75", "lon": "-99.23"}])  # Mason, Texas.
+
+    monkeypatch.setattr(geo.httpx, "get", search)
+    base = geo.Point(39.36, -84.31)
+    assert geo.OpenStreetMap().geocode("Mason", near=base, within_miles=50) is None
+    assert calls[0]["bounded"] == 1
+    west, north, east, south = map(float, calls[0]["viewbox"].split(","))
+    assert west < base.lng < east and south < base.lat < north
+    assert geo.OpenStreetMap().geocode("Mason") == geo.Point(30.75, -99.23)

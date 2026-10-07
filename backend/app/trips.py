@@ -44,6 +44,8 @@ IN_PROGRESS = {TripStatus.PICKED_UP, TripStatus.AT_APPOINTMENT, TripStatus.RETUR
 PAST = {TripStatus.DELIVERED, TripStatus.CANCELLED}
 # Before pickup, a client can still cancel on their own.
 CANCELLABLE = {TripStatus.REQUESTED, TripStatus.APPOINTMENT_CONFIRMED, TripStatus.SCHEDULED}
+# How far past the service area a client's vet or groomer can be, as a multiple of its radius.
+PLACE_REACH = 2
 
 
 def stage_of(trip_status: TripStatus) -> Stage:
@@ -86,14 +88,28 @@ def full_address(a: Address) -> str:
     return f"{a.line1}, {a.city}, {a.state} {a.zip}"
 
 
-def point_of(obj: Address | Provider, text: str, maps: OpenStreetMap) -> Point | None:
-    """The saved map point, looking it up the first time."""
-    if obj.lat is None or obj.lng is None:
-        found = maps.geocode(text)
-        if found is None:
-            return None
-        obj.lat, obj.lng = found.lat, found.lng
-    return Point(obj.lat, obj.lng)
+def point_of(
+    obj: Address | Provider,
+    text: str,
+    maps: OpenStreetMap,
+    near: Point | None = None,
+    within_miles: float = 0,
+) -> Point | None:
+    """The saved map point, looking it up the first time.
+
+    With `near`, a point farther than `within_miles` is a wrong match (a bare "Mason" once
+    found a Mason in another state), so it's dropped and looked up again nearby.
+    """
+    if obj.lat is not None and obj.lng is not None:
+        saved = Point(obj.lat, obj.lng)
+        if near is None or straight_line_miles(near, saved) <= within_miles:
+            return saved
+        obj.lat = obj.lng = None
+    found = maps.geocode(text, near=near, within_miles=within_miles)
+    if found is None:
+        return None
+    obj.lat, obj.lng = found.lat, found.lng
+    return found
 
 
 def plan_pricing(plan: Plan) -> pricing.PlanPricing:
@@ -123,7 +139,9 @@ def estimate(
 
     base = Point(location.base_lat, location.base_lng)
     home_point = point_of(home, full_address(home), maps)
-    place_point = point_of(provider, provider.address, maps)
+    # Vets, groomers and boarding places are searched for near PAWT's base only.
+    reach = location.service_radius_miles * PLACE_REACH
+    place_point = point_of(provider, provider.address, maps, near=base, within_miles=reach)
     outside = False
     if home_point is not None:
         outside = straight_line_miles(base, home_point) > location.service_radius_miles

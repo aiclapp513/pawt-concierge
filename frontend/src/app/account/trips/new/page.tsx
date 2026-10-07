@@ -443,7 +443,7 @@ function EstimateSummary({
               ? `${e.plan_name} includes every trip.`
               : e.route_miles !== null
                 ? `${e.approximate ? "About " : ""}${e.route_miles} miles at ${formatMoney(e.per_mile_cents)} a mile, from our base to your home, the ${provider.toLowerCase()} and home again.`
-                : "We couldn't find one of the addresses on the map, so we'll confirm the price with you."}
+                : "We couldn't find this place on the map near our area, so we'll confirm the price with you. Adding its full street address in My places helps."}
         </p>
         <Row label="Waiting">
           {waitMode === "drop_and_return"
