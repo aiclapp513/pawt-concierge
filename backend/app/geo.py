@@ -1,7 +1,8 @@
 """Turning addresses into map points and measuring driving distance, for free.
 
-Uses OpenStreetMap: Nominatim to find addresses and the public OSRM server for driving
-routes. Both are free with fair-use limits (about one lookup a second), which suits the
+Uses the US Census address finder for street addresses (it knows house-number ranges, so
+it places newer homes), OpenStreetMap's Nominatim and Photon for everything else and for
+suggestions while typing, and the public OSRM server for driving routes. Both are free with fair-use limits (about one lookup a second), which suits the
 demo. Points are saved on the address or place, so each is looked up once.
 
 When a service can't be reached, distance falls back to a straight line times a typical
@@ -20,6 +21,9 @@ USER_AGENT = "PAWT-Concierge/0.1 (pet transport demo)"
 NOMINATIM_URL = "https://nominatim.openstreetmap.org/search"
 # Photon is built for search-as-you-type on OpenStreetMap data; Nominatim asks apps not to.
 PHOTON_URL = "https://photon.komoot.io/api/"
+# The US Census address finder knows each street's house-number ranges, so it places
+# homes that OpenStreetMap doesn't have yet. Free, no key.
+CENSUS_URL = "https://geocoding.geo.census.gov/geocoder/locations/onelineaddress"
 OSRM_URL = "https://router.project-osrm.org/route/v1/driving/"
 TIMEOUT = 8.0
 METERS_PER_MILE = 1609.344
@@ -133,6 +137,15 @@ def house_number(text: str) -> str | None:
     return m.group(1) if m else None
 
 
+def census_label(matched: str) -> str:
+    """ "5806 REFLECTIONS WAY, MASON, OH, 45040" as "5806 Reflections Way, Mason, OH 45040"."""
+    parts = [p.strip() for p in matched.split(",")]
+    if len(parts) == 4:
+        street, city, state, zip_code = parts
+        return f"{street.title()}, {city.title()}, {state} {zip_code}"
+    return matched.title()
+
+
 def same_street(typed: str, line1: str) -> bool:
     """Whether a found street plausibly is the one typed: its first real word appears."""
     words = [w for w in re.findall(r"[a-z]+", line1.lower()) if len(w) > 2]
@@ -163,6 +176,10 @@ class OpenStreetMap:
         another state. Raises MapsUnavailable when the map service can't be reached,
         which is different from the address not existing.
         """
+        if house_number(address):
+            census = self.census(address)
+            if census and (near is None or straight_line_miles(near, census.point) <= within_miles):
+                return census
         params: dict = {
             "q": address,
             "format": "json",
@@ -209,6 +226,26 @@ class OpenStreetMap:
         # A new house is often missing from the map while its street is there.
         exact = has_number or house_number(address) is None
         return Match(point=found, label=label, exact=exact)
+
+    def census(self, address: str) -> Match | None:
+        """The address from the US Census finder, or None if it isn't found or can't be
+        reached (OpenStreetMap is tried next either way)."""
+        try:
+            resp = httpx.get(
+                CENSUS_URL,
+                params={"address": address, "benchmark": "Public_AR_Current", "format": "json"},
+                headers={"User-Agent": USER_AGENT},
+                timeout=TIMEOUT,
+            )
+            resp.raise_for_status()
+            matches = resp.json()["result"]["addressMatches"]
+        except (httpx.HTTPError, ValueError, KeyError, TypeError):
+            return None
+        if not matches:
+            return None
+        best = matches[0]
+        point = Point(lat=float(best["coordinates"]["y"]), lng=float(best["coordinates"]["x"]))
+        return Match(point=point, label=census_label(best["matchedAddress"]), exact=True)
 
     def suggest(
         self, text: str, near: Point | None, within_miles: float | None = None, limit: int = 5

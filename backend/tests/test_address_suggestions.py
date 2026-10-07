@@ -193,3 +193,60 @@ def test_lookup_exact_when_the_house_number_is_found(monkeypatch):
     match = geo.OpenStreetMap().lookup("6200 Snider Rd, Mason, OH 45040")
     assert match.exact is True
     assert match.label == "6200 Snider Road, Mason, Ohio 45040"
+
+
+CENSUS_HIT = {
+    "result": {
+        "addressMatches": [
+            {
+                "matchedAddress": "5806 REFLECTIONS WAY, MASON, OH, 45040",
+                "coordinates": {"x": -84.3301, "y": 39.3502},
+            }
+        ]
+    }
+}
+
+
+def three_services(monkeypatch, census, nominatim, photon):
+    calls = []
+
+    def search(url, params, **kwargs):
+        calls.append(url)
+        if url == geo.CENSUS_URL:
+            if census is None:
+                raise geo.httpx.ConnectError("census down")
+            return FakeResponse(census)
+        if url == geo.NOMINATIM_URL:
+            return FakeResponse(nominatim)
+        return FakeResponse({"features": photon})
+
+    monkeypatch.setattr(geo.httpx, "get", search)
+    return calls
+
+
+def test_census_finds_the_exact_house(monkeypatch):
+    calls = three_services(monkeypatch, CENSUS_HIT, [], [STREET])
+    match = geo.OpenStreetMap().lookup("5806 Reflections Way, Mason, OH 45040")
+    assert match.exact is True
+    assert match.label == "5806 Reflections Way, Mason, OH 45040"
+    assert match.point == geo.Point(39.3502, -84.3301)
+    assert calls == [geo.CENSUS_URL]  # No need to ask OpenStreetMap.
+
+
+def test_census_is_only_asked_about_street_addresses(monkeypatch):
+    calls = three_services(monkeypatch, CENSUS_HIT, [], [])
+    assert geo.OpenStreetMap().lookup("Mason Animal Hospital") is None
+    assert geo.CENSUS_URL not in calls
+
+
+def test_falls_back_to_openstreetmap_when_census_is_down_or_far(monkeypatch):
+    three_services(monkeypatch, None, [], [STREET])
+    match = geo.OpenStreetMap().lookup("5806 Reflections Way, Mason, OH 45040")
+    assert match.exact is False  # The street, from Photon.
+
+    far = {"result": {"addressMatches": [{**CENSUS_HIT["result"]["addressMatches"][0]}]}}
+    far["result"]["addressMatches"][0]["coordinates"] = {"x": -99.23, "y": 30.75}
+    three_services(monkeypatch, far, [], [STREET])
+    near = geo.Point(39.36, -84.31)
+    match = geo.OpenStreetMap().lookup("5806 Reflections Way, Mason", near=near, within_miles=50)
+    assert match.point == geo.Point(39.35, -84.33)  # The nearby street, not the far match.
