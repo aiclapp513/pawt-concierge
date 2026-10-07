@@ -104,12 +104,18 @@ export async function apiBlobUrl(path: string, token: string): Promise<string> {
   return URL.createObjectURL(await res.blob());
 }
 
+/** Whether an address was found on the map when saved; null if the map couldn't be reached. */
+export type MapStatus = "found" | "not_found" | null;
+
 export type Address = {
   line1: string;
   line2: string | null;
   city: string;
   state: string;
   zip: string;
+  map_status: MapStatus;
+  found_address: string | null;
+  in_service_area: boolean | null;
 };
 
 export type Profile = {
@@ -165,9 +171,11 @@ export type Place = {
   address: string;
   phone: string | null;
   preferred: boolean;
+  map_status: MapStatus;
+  found_address: string | null;
 };
 
-export type PlaceInput = Omit<Place, "id">;
+export type PlaceInput = Omit<Place, "id" | "map_status" | "found_address">;
 
 export type DocumentKind = "vaccination" | "vet_record" | "other";
 

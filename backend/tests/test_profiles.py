@@ -73,7 +73,8 @@ def test_set_and_change_home_address(client, headers):
     assert client.get("/me", headers=headers).json()["address"] is None
     first = client.put("/me/address", headers=headers, json=HOME)
     assert first.status_code == 200
-    assert first.json()["address"] == {**HOME, "state": "OH"}
+    saved = first.json()["address"]
+    assert {k: saved[k] for k in HOME} == {**HOME, "state": "OH"}
 
     moved = client.put(
         "/me/address", headers=headers, json={**HOME, "line1": "9 Oak Ave", "line2": None}
