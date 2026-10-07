@@ -25,6 +25,7 @@ def ask(client, headers, q, kind="home"):
 def test_home_suggestions_fill_the_address_fields(client, headers):
     [hit] = ask(client, headers, "6200 snider")
     assert hit == {
+        "place_id": None,
         "name": None,
         "line1": "6200 Snider Rd",
         "city": "Mason",
@@ -250,3 +251,108 @@ def test_falls_back_to_openstreetmap_when_census_is_down_or_far(monkeypatch):
     near = geo.Point(39.36, -84.31)
     match = geo.OpenStreetMap().lookup("5806 Reflections Way, Mason", near=near, within_miles=50)
     assert match.point == geo.Point(39.35, -84.33)  # The nearby street, not the far match.
+
+
+GOOGLE_SUGGESTIONS = {
+    "suggestions": [
+        {
+            "placePrediction": {
+                "placeId": "home123",
+                "text": {"text": "5806 Reflections Way, Mason, OH, USA"},
+                "structuredFormat": {
+                    "mainText": {"text": "5806 Reflections Way"},
+                    "secondaryText": {"text": "Mason, OH, USA"},
+                },
+                "types": ["premise", "street_address", "geocode"],
+            }
+        },
+        {
+            "placePrediction": {
+                "placeId": "vet456",
+                "text": {"text": "Mason Animal Hospital, Reading Road, Mason, OH, USA"},
+                "structuredFormat": {
+                    "mainText": {"text": "Mason Animal Hospital"},
+                    "secondaryText": {"text": "Reading Road, Mason, OH, USA"},
+                },
+                "types": ["veterinary_care", "establishment", "point_of_interest"],
+            }
+        },
+    ]
+}
+
+GOOGLE_DETAILS = {
+    "location": {"latitude": 39.3502, "longitude": -84.3301},
+    "addressComponents": [
+        {"longText": "5806", "shortText": "5806", "types": ["street_number"]},
+        {"longText": "Reflections Way", "shortText": "Reflections Way", "types": ["route"]},
+        {"longText": "Mason", "shortText": "Mason", "types": ["locality", "political"]},
+        {
+            "longText": "Ohio",
+            "shortText": "OH",
+            "types": ["administrative_area_level_1", "political"],
+        },
+        {"longText": "45040", "shortText": "45040", "types": ["postal_code"]},
+    ],
+}
+
+
+@pytest.fixture
+def google(monkeypatch):
+    """Turns on Google Places and records what's sent to it."""
+    monkeypatch.setattr(geo.settings, "google_maps_api_key", "test-key")
+    sent = {}
+
+    def post(url, json, headers, **kwargs):
+        sent.update(url=url, body=json, headers=headers)
+        return FakeResponse(GOOGLE_SUGGESTIONS)
+
+    def get(url, params=None, headers=None, **kwargs):
+        sent.update(details_url=url, details_params=params, details_headers=headers)
+        return FakeResponse(GOOGLE_DETAILS)
+
+    monkeypatch.setattr(geo.httpx, "post", post)
+    monkeypatch.setattr(geo.httpx, "get", get)
+    return sent
+
+
+def test_google_suggestions(google):
+    base = geo.Point(39.36, -84.31)
+    found = geo.OpenStreetMap().suggest("5806 refl", near=base, session="s1")
+    assert [(s.place_id, s.name, s.address) for s in found] == [
+        ("home123", None, "5806 Reflections Way, Mason, OH"),
+        ("vet456", "Mason Animal Hospital", "Reading Road, Mason, OH"),
+    ]
+    assert google["headers"]["X-Goog-Api-Key"] == "test-key"
+    assert google["body"]["sessionToken"] == "s1"
+    assert google["body"]["includedRegionCodes"] == ["us"]
+    assert "locationBias" in google["body"]  # Homes: nearby first, but anywhere.
+
+    geo.OpenStreetMap().suggest("mason vet", near=base, within_miles=50)
+    box = google["body"]["locationRestriction"]["rectangle"]  # Places: nearby only.
+    assert box["low"]["latitude"] < base.lat < box["high"]["latitude"]
+
+
+def test_google_details_fill_the_address_fields(google):
+    s = geo.OpenStreetMap().details("home123", session="s1")
+    assert (s.line1, s.city, s.state, s.zip) == ("5806 Reflections Way", "Mason", "OH", "45040")
+    assert google["details_url"].endswith("/places/home123")
+    assert google["details_params"] == {"sessionToken": "s1"}
+    # Only the cheapest (Essentials) fields are asked for.
+    assert google["details_headers"]["X-Goog-FieldMask"] == "addressComponents,location"
+
+
+def test_details_endpoint(client, headers, maps):
+    maps.places_by_id["home123"] = geo.Suggestion(
+        None, "5806 Reflections Way", "Mason", "OH", "45040", 39.35, -84.33
+    )
+    resp = client.get(
+        "/addresses/details", headers=headers, params={"place_id": "home123", "session_token": "s1"}
+    )
+    assert resp.json()["address"] == "5806 Reflections Way, Mason, OH 45040"
+    missing = client.get("/addresses/details", headers=headers, params={"place_id": "nope"})
+    assert missing.status_code == 404
+
+
+def test_without_a_google_key_details_are_not_available(monkeypatch):
+    monkeypatch.setattr(geo.settings, "google_maps_api_key", "")
+    assert geo.OpenStreetMap().details("home123") is None

@@ -18,6 +18,8 @@ from typing import Annotated
 import httpx
 from fastapi import Depends
 
+from app.config import settings
+
 USER_AGENT = "PAWT-Concierge/0.1 (pet transport demo)"
 NOMINATIM_URL = "https://nominatim.openstreetmap.org/search"
 # Photon is built for search-as-you-type on OpenStreetMap data; Nominatim asks apps not to.
@@ -25,6 +27,10 @@ PHOTON_URL = "https://photon.komoot.io/api/"
 # The US Census address finder knows each street's house-number ranges, so it places
 # homes that OpenStreetMap doesn't have yet. Free, no key.
 CENSUS_URL = "https://geocoding.geo.census.gov/geocoder/locations/onelineaddress"
+# Google Places API (New), used for suggestions when a key is set. Each address entry is one
+# "session": the suggestions are free and only the final details lookup is billed.
+GOOGLE_AUTOCOMPLETE_URL = "https://places.googleapis.com/v1/places:autocomplete"
+GOOGLE_PLACE_URL = "https://places.googleapis.com/v1/places/"
 OSRM_URL = "https://router.project-osrm.org/route/v1/driving/"
 TIMEOUT = 8.0
 METERS_PER_MILE = 1609.344
@@ -100,9 +106,15 @@ class Suggestion:
     zip: str
     lat: float
     lng: float
+    # Google's suggestions carry only an id and the text shown; the address fields come
+    # from a details lookup when the client picks one.
+    place_id: str | None = None
+    label: str | None = None
 
     @property
     def address(self) -> str:
+        if self.label is not None:
+            return self.label
         return f"{self.line1}, {self.city}, {self.state} {self.zip}".strip()
 
 
@@ -249,13 +261,21 @@ class OpenStreetMap:
         return Match(point=point, label=census_label(best["matchedAddress"]), exact=True)
 
     def suggest(
-        self, text: str, near: Point | None, within_miles: float | None = None, limit: int = 5
+        self,
+        text: str,
+        near: Point | None,
+        within_miles: float | None = None,
+        limit: int = 5,
+        session: str | None = None,
     ) -> list[Suggestion]:
         """Addresses and businesses that match what the client has typed so far.
 
         Results nearest `near` come first; with `within_miles`, farther ones are left out.
-        Raises MapsUnavailable when the service can't be reached.
+        Uses Google Places when a key is set, else OpenStreetMap's Photon. Raises
+        MapsUnavailable when the service can't be reached.
         """
+        if settings.google_maps_api_key:
+            return google_suggest(text, near, within_miles, session)[:limit]
         params: dict = {"q": text, "limit": limit * 2, "lang": "en"}
         if near is not None:
             params.update(lat=f"{near.lat:.4f}", lon=f"{near.lng:.4f}")
@@ -286,6 +306,12 @@ class OpenStreetMap:
             found.append(s)
         return found[:limit]
 
+    def details(self, place_id: str, session: str | None = None) -> Suggestion | None:
+        """The full address of a Google suggestion the client picked."""
+        if not settings.google_maps_api_key:
+            return None
+        return google_details(place_id, session)
+
     def route(self, stops: list[Point]) -> Route:
         """Driving distance through the stops in order."""
         coords = ";".join(f"{p.lng},{p.lat}" for p in stops)
@@ -303,6 +329,108 @@ class OpenStreetMap:
             legs = zip(stops, stops[1:], strict=False)
             miles = sum(straight_line_miles(a, b) for a, b in legs) * ROAD_FACTOR
             return Route(miles=round(miles, 1), approximate=True)
+
+
+def without_country(text: str) -> str:
+    return text.removesuffix(", USA").removesuffix(", United States")
+
+
+def google_suggest(
+    text: str, near: Point | None, within_miles: float | None, session: str | None
+) -> list[Suggestion]:
+    body: dict = {"input": text, "includedRegionCodes": ["us"], "languageCode": "en"}
+    if session:
+        body["sessionToken"] = session
+    if near is not None and within_miles is not None:
+        d_lat = within_miles / MILES_PER_DEGREE
+        d_lng = d_lat / math.cos(math.radians(near.lat))
+        body["locationRestriction"] = {
+            "rectangle": {
+                "low": {"latitude": near.lat - d_lat, "longitude": near.lng - d_lng},
+                "high": {"latitude": near.lat + d_lat, "longitude": near.lng + d_lng},
+            }
+        }
+    elif near is not None:
+        center = {"latitude": near.lat, "longitude": near.lng}
+        body["locationBias"] = {"circle": {"center": center, "radius": 50000.0}}
+    try:
+        resp = httpx.post(
+            GOOGLE_AUTOCOMPLETE_URL,
+            json=body,
+            headers={"X-Goog-Api-Key": settings.google_maps_api_key},
+            timeout=TIMEOUT,
+        )
+        resp.raise_for_status()
+        predictions = [s.get("placePrediction") for s in resp.json().get("suggestions", [])]
+    except (httpx.HTTPError, ValueError, AttributeError) as err:
+        raise MapsUnavailable from err
+    found = []
+    for p in predictions:
+        if not p or not p.get("placeId"):
+            continue
+        fmt = p.get("structuredFormat") or {}
+        main = (fmt.get("mainText") or {}).get("text", "")
+        rest = (fmt.get("secondaryText") or {}).get("text", "")
+        business = "establishment" in p.get("types", [])
+        full = (p.get("text") or {}).get("text") or f"{main}, {rest}"
+        found.append(
+            Suggestion(
+                name=main if business else None,
+                line1="",
+                city="",
+                state="",
+                zip="",
+                lat=0.0,
+                lng=0.0,
+                place_id=p["placeId"],
+                label=without_country(rest if business else full),
+            )
+        )
+    return found
+
+
+def google_details(place_id: str, session: str | None) -> Suggestion | None:
+    # Only Essentials fields, the cheapest tier (10,000 a month free).
+    try:
+        resp = httpx.get(
+            GOOGLE_PLACE_URL + place_id,
+            params={"sessionToken": session} if session else None,
+            headers={
+                "X-Goog-Api-Key": settings.google_maps_api_key,
+                "X-Goog-FieldMask": "addressComponents,location",
+            },
+            timeout=TIMEOUT,
+        )
+        resp.raise_for_status()
+        place = resp.json()
+    except (httpx.HTTPError, ValueError) as err:
+        raise MapsUnavailable from err
+    parts: dict[str, dict] = {}
+    for c in place.get("addressComponents", []):
+        for t in c.get("types", []):
+            parts.setdefault(t, c)
+
+    def part(*types: str, short: bool = False) -> str:
+        for t in types:
+            if t in parts:
+                return parts[t].get("shortText" if short else "longText", "")
+        return ""
+
+    line1 = " ".join(x for x in (part("street_number"), part("route", short=True)) if x)
+    city = part("locality", "sublocality", "postal_town", "administrative_area_level_3")
+    state = part("administrative_area_level_1", short=True)
+    loc = place.get("location") or {}
+    if not (line1 and city and state and "latitude" in loc):
+        return None
+    return Suggestion(
+        name=None,
+        line1=line1,
+        city=city,
+        state=state,
+        zip=part("postal_code"),
+        lat=loc["latitude"],
+        lng=loc["longitude"],
+    )
 
 
 maps = OpenStreetMap()

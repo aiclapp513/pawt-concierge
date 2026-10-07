@@ -54,6 +54,7 @@ class FakeMaps(geo.OpenStreetMap):
             geo.Suggestion(None, "100 Main St", "Mason", "TX", "76856", 30.75, -99.23),
             geo.Suggestion(None, "Reflections Way", "Mason", "OH", "45040", 39.35, -84.33),
         ]
+        self.places_by_id: dict[str, geo.Suggestion] = {}
         # Addresses whose street is on the map but not the house number.
         self.street_only: set[str] = set()
         self.route_miles = 12.4
@@ -71,7 +72,7 @@ class FakeMaps(geo.OpenStreetMap):
         exact = address not in self.street_only
         return geo.Match(point=found, label=f"{address} (on the map)", exact=exact)
 
-    def suggest(self, text, near, within_miles=None, limit=5):
+    def suggest(self, text, near, within_miles=None, limit=5, session=None):
         self.lookups += 1
         if self.offline:
             raise geo.MapsUnavailable
@@ -88,6 +89,10 @@ class FakeMaps(geo.OpenStreetMap):
                 if geo.straight_line_miles(near, geo.Point(s.lat, s.lng)) <= within_miles
             ]
         return found[:limit]
+
+    def details(self, place_id, session=None):
+        self.lookups += 1
+        return self.places_by_id.get(place_id)
 
     def route(self, stops):
         if self.routing_down:

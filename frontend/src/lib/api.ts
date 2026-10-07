@@ -123,6 +123,8 @@ export type Address = {
 
 /** An address suggested while typing, split into the fields our forms use. */
 export type AddressSuggestion = {
+  /** Google suggestions: the street, city, state and ZIP come from /addresses/details. */
+  place_id: string | null;
   name: string | null;
   line1: string;
   city: string;

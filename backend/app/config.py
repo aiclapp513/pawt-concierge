@@ -11,6 +11,9 @@ class Settings(BaseSettings):
     supabase_url: str = "https://fiexjbjzdsuexhnpxkqp.supabase.co"
     # Location new clients join until address-based assignment exists.
     default_location_id: str = "00000000-0000-4000-8000-000000000001"
+    # Google Maps Platform key with Places API (New) turned on. When set, address
+    # suggestions come from Google; when empty, from OpenStreetMap. Keep it out of git.
+    google_maps_api_key: str = ""
 
 
 settings = Settings()

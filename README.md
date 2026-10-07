@@ -58,6 +58,14 @@ npm run dev                  # http://localhost:3000
 
 The landing page's "Price a trip" calculator calls the API's `/pricing/quote`, so the prices shown always match the back end's pricing rules.
 
+## Addresses and maps
+
+- **Suggestions while typing** come from Google Places (API New) when `GOOGLE_MAPS_API_KEY` is set in `backend/.env`, and from OpenStreetMap's Photon otherwise. Each address typed is one Google session: the suggestions are free and only the final details lookup counts (10,000 a month free).
+- **Checking an address when it's saved** uses the free US Census address finder first, then OpenStreetMap. No key needed.
+- **Driving distance** comes from the public OSRM server.
+
+To turn on Google suggestions: in Google Cloud, create a project, enable **Places API (New)**, create an API key restricted to that API, and put it in `backend/.env` as `GOOGLE_MAPS_API_KEY=...`. The key stays on the server; the browser never sees it.
+
 ## Sign-in
 
 Clients sign up and log in with [Supabase Auth](https://supabase.com/docs/guides/auth) (email and password). The website gets an access token from Supabase and sends it to the API, which checks it against the project's public keys. The API never needs a Supabase secret.

@@ -39,6 +39,8 @@ export default function AddressSuggest({
   const [active, setActive] = useState(-1);
   // Only search after the person types, not when a saved address loads or one is picked.
   const typed = useRef(false);
+  // One session per address typed, so Google bills it as a single lookup.
+  const session = useRef<string>("");
 
   useEffect(() => {
     if (!token || !typed.current || value.trim().length < 3) {
@@ -48,8 +50,10 @@ export default function AddressSuggest({
     let stale = false;
     // Wait for a pause in typing, so each keystroke doesn't ask the map.
     const timer = setTimeout(() => {
+      if (!session.current) session.current = crypto.randomUUID();
       const q = encodeURIComponent(value.trim());
-      apiFetch<AddressSuggestion[]>(`/addresses/suggest?q=${q}&kind=${kind}`, token)
+      const path = `/addresses/suggest?q=${q}&kind=${kind}&session_token=${session.current}`;
+      apiFetch<AddressSuggestion[]>(path, token)
         .then((list) => {
           if (stale) return;
           setItems(list);
@@ -64,11 +68,27 @@ export default function AddressSuggest({
     };
   }, [value, kind, token]);
 
-  function pick(item: AddressSuggestion) {
+  async function pick(item: AddressSuggestion) {
     typed.current = false;
     setOpen(false);
     setItems([]);
-    onPick(item);
+    const sessionToken = session.current;
+    session.current = "";
+    if (!item.place_id) {
+      onPick(item);
+      return;
+    }
+    // Google suggestions carry only an id: fetch the street, city, state and ZIP.
+    try {
+      const id = encodeURIComponent(item.place_id);
+      const full = await apiFetch<AddressSuggestion>(
+        `/addresses/details?place_id=${id}&session_token=${sessionToken}`,
+        token!,
+      );
+      onPick({ ...full, name: item.name });
+    } catch {
+      onChange(item.address); // Keep what they chose so they can finish typing it.
+    }
   }
 
   function onKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
@@ -139,7 +159,7 @@ export default function AddressSuggest({
             ))}
           </ul>
           <p className="border-t border-line px-4 py-1.5 text-xs text-muted">
-            Suggestions from OpenStreetMap
+            {items.some((i) => i.place_id) ? "Powered by Google" : "Suggestions from OpenStreetMap"}
           </p>
         </div>
       )}
