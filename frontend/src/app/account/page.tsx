@@ -115,7 +115,7 @@ function Account() {
         <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`}>
           {tab === "profile" && <ProfileTab token={token} profile={profile} />}
           {tab === "documents" && <DocumentsTab token={token} />}
-          {tab === "trips" && <TripsTab token={token} />}
+          {tab === "trips" && <TripsTab token={token} justRequested={params.has("requested")} />}
           {tab === "payment" && <PaymentTab token={token} />}
           {tab === "notifications" && <NotificationsTab token={token} profile={profile} />}
         </div>

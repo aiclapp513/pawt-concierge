@@ -212,7 +212,34 @@ export type Trip = {
   status: string;
   stage: TripStage;
   appointment_at: string | null;
+  provider_address: string;
+  preferred_windows: TimeWindow[];
+  route_miles: number | null;
+  notes: string | null;
   requested_at: string;
+  can_cancel: boolean;
+};
+
+export type TimeOfDay = "morning" | "afternoon" | "evening";
+
+export type TimeWindow = { date: string; time_of_day: TimeOfDay };
+
+export type TripEstimate = {
+  plan_code: string;
+  plan_name: string;
+  route_miles: number | null;
+  approximate: boolean;
+  per_mile_cents: number;
+  trip_included: boolean;
+  trip_cents: number | null;
+  included_trips_per_month: number | null;
+  trips_used_this_period: number;
+  waiting_included: boolean;
+  wait_first_block_minutes: number;
+  wait_first_block_cents: number;
+  wait_extra_block_minutes: number;
+  wait_extra_block_cents: number;
+  outside_service_area: boolean;
 };
 
 export type Plan = {

@@ -11,7 +11,7 @@ from app import auth
 from app.config import settings
 from app.db import Base, get_session
 from app.main import app
-from app.models import Location
+from app.models import Location, Plan
 from tests.tokens import FakeJWKSClient
 
 
@@ -47,3 +47,24 @@ def client(db: sessionmaker[Session], monkeypatch: pytest.MonkeyPatch) -> Iterat
     app.dependency_overrides[get_session] = session_override
     yield TestClient(app)
     app.dependency_overrides.clear()
+
+
+@pytest.fixture
+def plans(db):
+    with db() as s:
+        for code, fee, trips, waiting in [
+            ("A", 2500, 0, False),
+            ("B", 4000, 2, False),
+            ("C", 5000, None, True),
+        ]:
+            s.add(
+                Plan(
+                    location_id=uuid.UUID(settings.default_location_id),
+                    code=code,
+                    name=f"Plan {code}",
+                    monthly_fee_cents=fee,
+                    included_trips_per_month=trips,
+                    waiting_included=waiting,
+                )
+            )
+        s.commit()
