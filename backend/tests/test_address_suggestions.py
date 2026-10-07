@@ -1,0 +1,130 @@
+"""Address suggestions while the client types."""
+
+import pytest
+
+from app import geo, suggest
+from tests.tokens import auth_header, make_token
+
+
+@pytest.fixture(autouse=True)
+def fresh_cache():
+    suggest._cache.clear()
+
+
+@pytest.fixture
+def headers():
+    return auth_header(make_token())
+
+
+def ask(client, headers, q, kind="home"):
+    resp = client.get("/addresses/suggest", headers=headers, params={"q": q, "kind": kind})
+    assert resp.status_code == 200, resp.text
+    return resp.json()
+
+
+def test_home_suggestions_fill_the_address_fields(client, headers):
+    [hit] = ask(client, headers, "6200 snider")
+    assert hit == {
+        "name": None,
+        "line1": "6200 Snider Rd",
+        "city": "Mason",
+        "state": "OH",
+        "zip": "45040",
+        "address": "6200 Snider Rd, Mason, OH 45040",
+    }
+
+
+def test_place_suggestions_find_businesses_nearby_only(client, headers):
+    hits = ask(client, headers, "Mason", kind="place")
+    assert "Mason Animal Hospital" in [h["name"] for h in hits]
+    assert all(h["state"] == "OH" for h in hits)  # Not Mason, Texas.
+    assert len(ask(client, headers, "Mason")) == 3  # Homes can be anywhere.
+
+
+def test_short_text_gets_no_suggestions(client, headers, maps):
+    assert ask(client, headers, "ma") == []
+    assert maps.lookups == 0
+
+
+def test_repeat_searches_are_remembered(client, headers, maps):
+    ask(client, headers, "6200 Snider")
+    ask(client, headers, "6200  snider ")
+    assert maps.lookups == 1
+
+
+def test_no_suggestions_when_the_map_is_down(client, headers, maps):
+    maps.offline = True
+    assert ask(client, headers, "6200 Snider") == []
+
+
+def test_suggestions_need_sign_in(client):
+    assert client.get("/addresses/suggest", params={"q": "6200 Snider"}).status_code == 401
+
+
+class FakeResponse:
+    def __init__(self, body):
+        self.body = body
+
+    def raise_for_status(self):
+        pass
+
+    def json(self):
+        return self.body
+
+
+def feature(lng, lat, **props):
+    return {"geometry": {"coordinates": [lng, lat]}, "properties": {"countrycode": "US", **props}}
+
+
+VET = feature(
+    -84.315,
+    39.335,
+    osm_key="amenity",
+    osm_value="veterinary",
+    name="Mason Animal Hospital",
+    housenumber="100",
+    street="Reading Road",
+    city="Mason",
+    state="Ohio",
+    postcode="45040",
+)
+HOUSE = feature(
+    -84.268,
+    39.375,
+    osm_key="place",
+    osm_value="house",
+    housenumber="6200",
+    street="Snider Road",
+    city="Mason",
+    state="Ohio",
+    postcode="45040",
+)
+TEXAS = feature(-99.23, 30.75, osm_key="place", osm_value="town", name="Mason", state="Texas")
+
+
+def test_photon_results_become_suggestions(monkeypatch):
+    calls = []
+
+    def search(url, params, **kwargs):
+        calls.append(params)
+        return FakeResponse({"features": [VET, HOUSE, TEXAS, VET]})
+
+    monkeypatch.setattr(geo.httpx, "get", search)
+    base = geo.Point(39.36, -84.31)
+    found = geo.OpenStreetMap().suggest("mason", near=base, within_miles=50)
+    assert [(s.name, s.address) for s in found] == [
+        ("Mason Animal Hospital", "100 Reading Road, Mason, OH 45040"),
+        (None, "6200 Snider Road, Mason, OH 45040"),
+    ]  # The town of Mason, Texas has no street, and the repeat is dropped.
+    west, south, east, north = map(float, calls[0]["bbox"].split(","))
+    assert west < base.lng < east and south < base.lat < north
+    assert calls[0]["lat"] == "39.3600"
+
+
+def test_photon_offline(monkeypatch):
+    def offline(*args, **kwargs):
+        raise geo.httpx.ConnectError("no network")
+
+    monkeypatch.setattr(geo.httpx, "get", offline)
+    with pytest.raises(geo.MapsUnavailable):
+        geo.OpenStreetMap().suggest("mason", near=geo.Point(39.36, -84.31))

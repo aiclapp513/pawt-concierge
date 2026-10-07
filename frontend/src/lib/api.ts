@@ -118,6 +118,16 @@ export type Address = {
   in_service_area: boolean | null;
 };
 
+/** An address suggested while typing, split into the fields our forms use. */
+export type AddressSuggestion = {
+  name: string | null;
+  line1: string;
+  city: string;
+  state: string;
+  zip: string;
+  address: string;
+};
+
 export type Profile = {
   id: string;
   full_name: string;

@@ -12,6 +12,7 @@ from app.documents import router as documents_router
 from app.notifications import router as notifications_router
 from app.pet_photos import router as pet_photos_router
 from app.places import router as places_router
+from app.suggest import router as suggest_router
 from app.trips import router as trips_router
 
 app = FastAPI(title="PAWT Concierge API", version="0.1.0")
@@ -28,6 +29,7 @@ app.include_router(documents_router)
 app.include_router(trips_router)
 app.include_router(billing_router)
 app.include_router(notifications_router)
+app.include_router(suggest_router)
 
 PLANS = {"A": pricing.PLAN_A, "B": pricing.PLAN_B, "C": pricing.PLAN_C}
 

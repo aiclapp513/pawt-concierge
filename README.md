@@ -80,6 +80,7 @@ Clients sign up and log in with [Supabase Auth](https://supabase.com/docs/guides
 | `GET /documents`, `POST /pets/{id}/documents` | List all your pets' documents, or upload one (PDF or photo, up to 10 MB) |
 | `GET /pets/{id}/documents/{doc}/file`, `DELETE …` | View or remove an uploaded document |
 | `GET /invoices` | Your sent invoices with their lines, newest first |
+| `GET /addresses/suggest?q=…&kind=home\|place` | Address suggestions while typing, from OpenStreetMap (Photon); places only near PAWT |
 | `GET /trips` | Your trips, each tagged in progress, upcoming or past |
 | `POST /trips/estimate` | Price a trip before asking: driving miles base → home → place → home, and whether your plan includes it |
 | `POST /trips` | Request a trip: the pet, the place, your booked time or up to 3 times for PAWT to book, wait or drop off |

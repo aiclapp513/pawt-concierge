@@ -46,6 +46,13 @@ class FakeMaps(geo.OpenStreetMap):
             "100 Reading Rd, Mason, OH": geo.Point(39.33, -84.39),
             "9 Far Away Rd, Columbus, OH 43215": geo.Point(39.96, -83.0),
         }
+        self.suggestions = [
+            geo.Suggestion(None, "6200 Snider Rd", "Mason", "OH", "45040", 39.375, -84.268),
+            geo.Suggestion(
+                "Mason Animal Hospital", "100 Reading Rd", "Mason", "OH", "45040", 39.33, -84.39
+            ),
+            geo.Suggestion(None, "100 Main St", "Mason", "TX", "76856", 30.75, -99.23),
+        ]
         self.route_miles = 12.4
         self.routing_down = False
         self.offline = False
@@ -59,6 +66,19 @@ class FakeMaps(geo.OpenStreetMap):
         if found is None or (near and geo.straight_line_miles(near, found) > within_miles):
             return None
         return geo.Match(point=found, label=f"{address} (on the map)")
+
+    def suggest(self, text, near, within_miles=None, limit=5):
+        self.lookups += 1
+        if self.offline:
+            raise geo.MapsUnavailable
+        found = [s for s in self.suggestions if text.lower() in f"{s.name} {s.address}".lower()]
+        if within_miles is not None:
+            found = [
+                s
+                for s in found
+                if geo.straight_line_miles(near, geo.Point(s.lat, s.lng)) <= within_miles
+            ]
+        return found[:limit]
 
     def route(self, stops):
         if self.routing_down:

@@ -17,6 +17,8 @@ from fastapi import Depends
 
 USER_AGENT = "PAWT-Concierge/0.1 (pet transport demo)"
 NOMINATIM_URL = "https://nominatim.openstreetmap.org/search"
+# Photon is built for search-as-you-type on OpenStreetMap data; Nominatim asks apps not to.
+PHOTON_URL = "https://photon.komoot.io/api/"
 OSRM_URL = "https://router.project-osrm.org/route/v1/driving/"
 TIMEOUT = 8.0
 METERS_PER_MILE = 1609.344
@@ -60,6 +62,66 @@ def label_of(result: dict) -> str:
     region = " ".join(p for p in (a.get("state"), a.get("postcode")) if p)
     parts = [p for p in (street, town, region) if p]
     return ", ".join(parts) if parts else result.get("display_name", "")
+
+
+US_STATES = {
+    "Alabama": "AL", "Alaska": "AK", "Arizona": "AZ", "Arkansas": "AR", "California": "CA",
+    "Colorado": "CO", "Connecticut": "CT", "Delaware": "DE", "District of Columbia": "DC",
+    "Florida": "FL", "Georgia": "GA", "Hawaii": "HI", "Idaho": "ID", "Illinois": "IL",
+    "Indiana": "IN", "Iowa": "IA", "Kansas": "KS", "Kentucky": "KY", "Louisiana": "LA",
+    "Maine": "ME", "Maryland": "MD", "Massachusetts": "MA", "Michigan": "MI",
+    "Minnesota": "MN", "Mississippi": "MS", "Missouri": "MO", "Montana": "MT",
+    "Nebraska": "NE", "Nevada": "NV", "New Hampshire": "NH", "New Jersey": "NJ",
+    "New Mexico": "NM", "New York": "NY", "North Carolina": "NC", "North Dakota": "ND",
+    "Ohio": "OH", "Oklahoma": "OK", "Oregon": "OR", "Pennsylvania": "PA",
+    "Rhode Island": "RI", "South Carolina": "SC", "South Dakota": "SD", "Tennessee": "TN",
+    "Texas": "TX", "Utah": "UT", "Vermont": "VT", "Virginia": "VA", "Washington": "WA",
+    "West Virginia": "WV", "Wisconsin": "WI", "Wyoming": "WY",
+}  # fmt: skip
+
+
+@dataclass(frozen=True)
+class Suggestion:
+    """An address offered while the client types, split into the fields our forms use."""
+
+    # A business or place name, like "Mason Animal Hospital", when the match is one.
+    name: str | None
+    line1: str
+    city: str
+    state: str  # Two letters, like "OH".
+    zip: str
+    lat: float
+    lng: float
+
+    @property
+    def address(self) -> str:
+        return f"{self.line1}, {self.city}, {self.state} {self.zip}".strip()
+
+
+def suggestion_of(feature: dict) -> Suggestion | None:
+    """A Photon result as a Suggestion, or None if it isn't a full US street address."""
+    p = feature.get("properties") or {}
+    if p.get("countrycode", "").upper() != "US":
+        return None
+    street = p.get("street") or (p.get("name") if p.get("osm_key") == "highway" else None)
+    line1 = " ".join(x for x in (p.get("housenumber"), street) if x)
+    city = p.get("city") or p.get("town") or p.get("village") or p.get("district")
+    state = US_STATES.get(p.get("state", ""), "")
+    if not (line1 and city and state):
+        return None
+    name = p.get("name")
+    if name in (street, line1) or p.get("osm_key") in ("highway", "place"):
+        name = None
+    lng, lat = feature["geometry"]["coordinates"][:2]
+    return Suggestion(
+        name=name,
+        line1=line1,
+        city=city,
+        state=state,
+        zip=(p.get("postcode") or "").split(";")[0],
+        lat=lat,
+        lng=lng,
+    )
 
 
 def straight_line_miles(a: Point, b: Point) -> float:
@@ -113,6 +175,41 @@ class OpenStreetMap:
         if near is not None and straight_line_miles(near, found) > within_miles:
             return None  # The box's corners reach a little past the circle.
         return Match(point=found, label=label_of(results[0]))
+
+    def suggest(
+        self, text: str, near: Point, within_miles: float | None = None, limit: int = 5
+    ) -> list[Suggestion]:
+        """Addresses and businesses that match what the client has typed so far.
+
+        Results nearest `near` come first; with `within_miles`, farther ones are left out.
+        Raises MapsUnavailable when the service can't be reached.
+        """
+        params: dict = {"q": text, "limit": limit * 2, "lang": "en"}
+        params.update(lat=f"{near.lat:.4f}", lon=f"{near.lng:.4f}")
+        if within_miles is not None:
+            d_lat = within_miles / MILES_PER_DEGREE
+            d_lng = d_lat / math.cos(math.radians(near.lat))
+            box = (near.lng - d_lng, near.lat - d_lat, near.lng + d_lng, near.lat + d_lat)
+            params["bbox"] = ",".join(f"{v:.4f}" for v in box)
+        try:
+            resp = httpx.get(
+                PHOTON_URL, params=params, headers={"User-Agent": USER_AGENT}, timeout=TIMEOUT
+            )
+            resp.raise_for_status()
+            features = resp.json().get("features", [])
+        except (httpx.HTTPError, ValueError, AttributeError) as err:
+            raise MapsUnavailable from err
+        found: list[Suggestion] = []
+        for feature in features:
+            s = suggestion_of(feature)
+            if s is None or s in found:
+                continue
+            if within_miles is not None and (
+                straight_line_miles(near, Point(s.lat, s.lng)) > within_miles
+            ):
+                continue
+            found.append(s)
+        return found[:limit]
 
     def route(self, stops: list[Point]) -> Route:
         """Driving distance through the stops in order."""
